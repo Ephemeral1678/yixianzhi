@@ -14,7 +14,7 @@ function dailyLimit(kind){return integer('QUOTA_'+kind+'_PER_DAY',{SPLIT:5,TRYON
 function quota(owner,kind){return Math.max(0,dailyLimit(kind)-(store.get('quota:'+kind+':'+owner+':'+day())||0));}
 function output(row){return {operationId:row.id,kind:row.kind,status:row.status,...(row.status==='done'?JSON.parse(row.result||'{}'):{}),...(row.error?{error:row.error}:{}),updatedAt:row.updated_at};}
 function owned(owner,id){const row=db.prepare('SELECT * FROM ai_operations WHERE owner=? AND id=?').get(owner,id);if(!row)throw fail('任务不存在',404);return row;}
-function fingerprint(input){const clean={...input};delete clean.retry;delete clean.requestId;return hash(E.json({input:clean,models:require('./ai/config').MODELS,promptVersion:'2026-11-22-v3',executionMode:demo()?'demo':'real'}));}
+function fingerprint(input){const clean={...input};delete clean.retry;delete clean.requestId;return hash(E.json({input:clean,models:require('./ai/config').MODELS,promptVersion:clean.wardrobe?'2026-12-13-recommend-v4':'2026-11-22-v3',executionMode:demo()?'demo':'real'}));}
 function find(owner,kind,input){return db.prepare('SELECT * FROM ai_operations WHERE owner=? AND kind=? AND fingerprint=?').get(owner,kind,fingerprint(input));}
 function assertCurrent(ctx=context.getStore()){
  if(!ctx)throw fail('缺少 AI 操作上下文',503);require('./auth').requireGeneration(ctx.owner,ctx.generation);

@@ -51,7 +51,7 @@
       if (source === "mine" && !mine.has(it.id)) return false;
       if (source === "built-in" && !isPresetItem(it.id)) return false;
       if (source === "wishlist" && it.ownership!=="wishlist") return false;
-      const text = [it.name, it.cat, it.scene, ...Object.values(it.labels || {})].join(" ").toLocaleLowerCase();
+      const text = [it.name, it.cat, it.scene, it.color, it.warmth, ...Object.values(it.labels || {})].join(" ").toLocaleLowerCase();
       return !needle || text.includes(needle);
     });
   }

@@ -36,6 +36,8 @@ const app=require('../server/server');
   // A received job is recovered from server entities without a local submission receipt.
   const job=await post('/api/segment/start',{image:png,requestId:'lost-response-test',actionId:crypto.randomUUID()},login.token);await a.waitForTimeout(100);await sync(a);const generated='c_'+job.jobId+'_0';assert.ok(await a.evaluate(id=>Store.get().customItems.some(i=>i.id===id),generated));
   await a.evaluate(id=>Store.set({customItems:Store.get().customItems.filter(i=>i.id!==id)}),generated);await sync(a);await sync(b);await open(a);await sync(a);assert.equal(await a.evaluate(id=>Store.get().customItems.some(i=>i.id===id),generated),false);
+  const saved=await a.evaluate(()=>{const ids=PRESET_GARMENT_IDS.slice(0,3);const o={id:'o_board',name:'我的画布',items:ids,scene:'日常',layout:ids.map((id,i)=>({id,x:.21+i*.22,y:.44,w:.3,z:i}))};Store.set({customOutfits:[o,...Store.get().customOutfits]});return o;});
+  await sync(a);await sync(b);assert.deepEqual(await b.evaluate(()=>Store.get().customOutfits.find(x=>x.id==='o_board').layout),saved.layout);
   // Hiding a package preset syncs as a member tombstone without creating owned clothing.
   const preset=await a.evaluate(()=>PRESET_GARMENT_IDS[0]);await a.evaluate(id=>Store.set({deletedItems:[...Store.get().deletedItems,id]}),preset);await sync(a);await sync(b);assert.equal(await b.evaluate(id=>selectableItems().some(i=>i.id===id),preset),false);assert.equal(await b.evaluate(id=>Store.get().wardrobe.includes(id),preset),false);
   // A delayed pull cannot enter a newly selected local partition.

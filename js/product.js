@@ -2,7 +2,12 @@
 function allOutfits() { return [...Store.get().customOutfits, ...availableOutfits()]; }
 function outfitById(id) { return allOutfits().find(o => o.id === id); }
 function missingPieces(o) { return o.items.filter(id => !itemById(id)); }
+function placedArt(o){
+  const content=(o.layout||[]).map(p=>{const it=itemById(p.id);return it?'<span data-p="'+escapeHTML(p.id)+'" style="left:'+p.x*100+'%;top:'+p.y*100+'%;width:'+p.w*100+'%;height:'+p.w*100+'%;z-index:'+p.z+'">'+itemImg(it)+'</span>':'';}).join('');
+  return content?'<div class="placed-art">'+content+'</div>':'';
+}
 function outfitImages(o) {
+  if(o.layout?.length===o.items.length&&placedArt(o))return placedArt(o);
   const items = o.items.map(itemById).filter(Boolean);
   return items.length ? itemImg(items[0]) + '<div class="side">' + items.slice(1,4).map(i=>itemImg(i)).join('') + '</div>' : '<span class="missing-piece">衣物已移除</span>';
 }
@@ -11,7 +16,7 @@ function toggleFavorite(id) {
   Store.set({favorites:on?s.favorites.filter(v=>v!==id):[...s.favorites,id]});
   savedToast(on?'已取消收藏':'已收藏');
 }
-function saveOutfitDialog(ids, currentId=null, favorite=false, context=null) {
+function saveOutfitDialog(ids, currentId=null, favorite=false, context=null, placement=null) {
   const items=[...new Set(ids)].filter(id=>itemById(id));
   if(!items.length) {toast('请先选择衣物');return Promise.resolve(null);}
   const existing=Store.get().customOutfits.find(o=>o.id===currentId);
@@ -29,7 +34,8 @@ function saveOutfitDialog(ids, currentId=null, favorite=false, context=null) {
       const name=form.elements.name.value.trim();if(!name)return;
       const latest=Store.get().customOutfits.find(o=>o.id===id);if((existing||lastSubmitted)&&(!latest||Entities.json(latest)!==Entities.json(lastSubmitted||existing))){toast('搭配已更新或移除，请重新打开后保存');return;}
       if(items.some(id=>!itemById(id))){toast('有衣物已移除，请重新选择');return;}
-      const o={id,name,items,context:WardrobeModel.context({...existing?.context,...context,scene:form.elements.scene.value}),scene:form.elements.scene.value,createdAt:latest?.createdAt||Date.now(),updatedAt:Date.now()};
+      const positions=placement||existing?.layout||[];
+      const o={id,name,items,layout:WardrobeModel.layout(positions.filter(p=>items.includes(p.id)),items),context:WardrobeModel.context({...existing?.context,...context,scene:form.elements.scene.value}),scene:form.elements.scene.value,createdAt:latest?.createdAt||Date.now(),updatedAt:Date.now()};
       const s=Store.get();if(s.customOutfits.length>=1000&&!latest){toast('已达到搭配数量上限');return;}
       if(Store.set({customOutfits:[o,...s.customOutfits.filter(v=>v.id!==o.id)],...(favorite?{favorites:[...new Set([...s.favorites,o.id])]}:{})})===false)return;
       lastSubmitted=o;saving=true;form.querySelector('button[type=button]').disabled=true;

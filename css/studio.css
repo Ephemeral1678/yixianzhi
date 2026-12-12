@@ -1,0 +1,26 @@
+.app.help{display:block;height:auto;min-height:100dvh;padding:calc(env(safe-area-inset-top) + 12px) 22px calc(50px + env(safe-area-inset-bottom));overflow:visible}
+.help header,.seg{display:flex;align-items:center;gap:6px}
+.help header button,.seg button,.studio-icon{background:none;color:inherit;border:0;min-height:44px;min-width:44px;font-weight:600;font-size:14px}
+.help header button{margin-left:-12px}.help header svg{width:23px;height:23px}
+.seg{border-radius:28px;background:#f3f3f2;padding:4px;margin:18px 0}
+.seg button{border-radius:24px;flex:1;white-space:nowrap;padding:0 10px}
+.seg button[aria-pressed=true]{background:#1d1d1d;color:white}
+.help h1{font-size:27px;margin:28px 0 18px;letter-spacing:-.04em}
+.help h2{font-size:17px;margin:24px 0 8px}
+.help p,.help footer,.help label,.ledger-row p{line-height:1.8;font-size:14px;margin:10px 0;color:#494949;overflow-wrap:anywhere}
+.help textarea{background:#f6f6f5;border:1px solid #ddd;border-radius:16px;width:100%;font:inherit;resize:vertical;padding:14px;margin:12px 0}
+.help a,.order a,.ledger-row a{color:inherit;text-decoration:underline;text-underline-offset:4px}
+.ledger-row{padding:16px 0;border-bottom:1px solid #e7e7e7;overflow-wrap:anywhere}
+.ledger-row b{display:flex;align-items:center;justify-content:space-between;font-size:15px}
+.ledger-row small{color:#636363;font-size:13px;font-weight:500}
+.member nav a{white-space:nowrap;font-size:14px}
+.order a{display:inline-flex;min-height:44px;align-items:center;font-size:14px}
+#usage a{display:block;min-height:44px;color:inherit}
+#notice:empty{display:none}
+
+[data-page=add-clothes] [hidden]{display:none!important}#tagOptions{display:flex;align-items:center;gap:10px;color:#444;min-height:46px;font-size:14px;margin-bottom:10px}#tagHints{accent-color:#111;width:18px;height:18px}#pickStatus{color:#666;font-size:13px;margin:14px 0;overflow-wrap:anywhere}#batchStrip{display:flex;gap:8px;overflow-x:auto;position:relative;padding:4px 0;max-width:100%;min-height:80px;flex-shrink:0}#batchStrip button{padding:3px;border:2px solid transparent;background:transparent;flex:none;border-radius:15px}#batchStrip [aria-pressed=true]{border-color:#171717}#batchStrip img{display:block;background:#f3f3f1;border-radius:10px;width:58px;height:62px;object-fit:contain}.batch-position{display:flex;align-items:center;justify-content:space-between;font-size:14px}.batch-position button{color:#555;background:none;border:0;min-height:44px}.garment-form{margin-top:0}.garment-form>img{height:clamp(150px,22vh,250px)}
+
+[data-page=history] [hidden]{display:none!important}#taskPanel{padding:0 var(--pad) 32px}#taskList{font-size:14px;color:#454545;line-height:1.65;margin:12px 0}.task-actions,.task-images{display:flex;align-items:center;gap:9px;overflow-x:auto}.task-actions{justify-content:space-between}.task-actions a{color:inherit;font-size:14px}.task-actions .btn{min-height:44px;font-size:14px;padding:0 20px}.task-images img{width:30%;height:106px;object-fit:contain;background:#f6f6f4;border-radius:14px;margin-bottom:12px}.ledger-row b{color:#1c1d1b}
+
+[data-page=add-clothes] .entry:has(#garmentForm:not([hidden])) .down{margin-bottom:0}[data-page=add-clothes] .entry:has(#garmentForm:not([hidden])) h1{margin:-42px 54px 14px;font-size:24px;text-align:center;line-height:42px;font-weight:700}[data-page=add-clothes] .entry:has(#garmentForm:not([hidden])) .way{min-height:54px;padding:10px;border-radius:18px;flex-direction:row;gap:8px;font-size:14px}[data-page=add-clothes] .entry:has(#garmentForm:not([hidden])) .way .ui-icon{width:22px;height:22px}[data-page=add-clothes] #tagOptions{margin-bottom:4px}[data-page=add-clothes] #retryFiles{min-height:44px;align-self:flex-start;padding:0 14px;margin-bottom:8px}[data-page=add-clothes] #pickStatus{margin:10px 0 6px}[data-page=add-clothes] #garmentPhoto{background:#fff;border:1px solid #e7e7e7;padding:6px}
+.member #buy:disabled{color:#676767;background:#eee;opacity:1}

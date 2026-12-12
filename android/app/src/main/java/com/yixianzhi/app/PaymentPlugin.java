@@ -13,6 +13,15 @@ import com.tencent.mm.opensdk.openapi.WXAPIFactory;
 
 @CapacitorPlugin(name = "Payment")
 public class PaymentPlugin extends Plugin {
+    @PluginMethod public void consumeCancel(PluginCall call) {
+        android.content.SharedPreferences prefs = getActivity().getSharedPreferences("checkout", 0);
+        String order = call.getString("orderId", "");
+        boolean cancelled = !order.isEmpty() && order.equals(prefs.getString("cancelled", ""));
+        if (cancelled) prefs.edit().remove("cancelled").apply();
+        JSObject result = new JSObject();
+        result.put("cancelled", cancelled);
+        call.resolve(result);
+    }
     @PluginMethod public void pay(PluginCall call) {
         Activity activity = getActivity();
         String channel = call.getString("channel", "");
@@ -34,6 +43,7 @@ public class PaymentPlugin extends Plugin {
             try {
                 PayReq req = new PayReq();
                 req.appId = call.getString("appId");
+                req.extData = call.getString("orderId", "");
                 req.partnerId = call.getString("partnerId");
                 req.prepayId = call.getString("prepayId");
                 req.packageValue = call.getString("packageValue");
@@ -42,7 +52,7 @@ public class PaymentPlugin extends Plugin {
                 req.sign = call.getString("sign");
                 IWXAPI api = WXAPIFactory.createWXAPI(activity, req.appId, true);
                 if (!api.isWXAppInstalled()) { call.reject("请先安装微信"); return; }
-                activity.getSharedPreferences("checkout", 0).edit().putString("appId", req.appId).apply();
+                activity.getSharedPreferences("checkout", 0).edit().putString("appId", req.appId).remove("cancelled").apply();
                 api.registerApp(req.appId);
                 if (!api.sendReq(req)) { call.reject("无法打开微信支付"); return; }
                 JSObject result = new JSObject();

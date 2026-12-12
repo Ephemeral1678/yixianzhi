@@ -4,7 +4,7 @@
 
 ## 容器与构建
 
-包名 `com.yixianzhi.app`，显示名“衣先知”，开发版本 `1.6.0` / versionCode `10`。最低 API 24，编译/目标 API 36，构建工具 36.0.0，Java 21。
+包名 `com.yixianzhi.app`，显示名“衣先知”，开发版本 `1.7.0` / versionCode `11`。最低 API 24，编译/目标 API 36，构建工具 36.0.0，Java 21。
 
 `npm run build:web` 根据白名单生成 `www/`；`cap sync android` 将它同步到 Android 工程。APK 内本地 origin 为 `https://localhost`，远程后端地址在正式版构建时固定，调试版可手动配置，页面不是从服务器远程加载。
 
@@ -39,3 +39,7 @@
 ## 1.6.0 变更
 
 PaymentPlugin 对接微信与支付宝 Android SDK。微信的 WXPayEntryActivity 处理回跳，前台恢复时走云端查单。SDK 返回不直接授予权益。正式 APK 使用构建时提供的 APP_API_ORIGIN，配置缺失或使用 HTTP 时构建失败。调试配置只作用于开发包。
+
+## 1.7.0 变更
+
+相册多选由 WebView 文件选择器提供。画布用 Pointer Events 和相对坐标保存，未引入新框架。支付回跳支持支付宝明确取消和微信能匹配订单的取消标记，客户端不确认交易成功。试穿提交成功前提示停留，成功后可在任务中心继续查看。

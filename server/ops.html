@@ -27,6 +27,7 @@ output{display:block;color:#94431b;min-height:28px;margin-top:12px}
 <label>渠道<select name="channel"><option value="wechat">微信支付</option><option value="alipay">支付宝</option></select></label>
 <input id="bill" type="file" accept=".csv" required><button>核对账单</button></form>
 <h2 style="margin-top:24px">未解决差异</h2><div id="issues"></div></section>
+<section><h2>待回复的反馈</h2><div id="tickets"></div></section>
 <script>
 const node=id=>document.getElementById(id);
 const say=t=>node('result').textContent=t;
@@ -42,6 +43,12 @@ function run(action){return async e=>{
 };}
 async function load(){
  const data=await request('orders?'+new URLSearchParams(new FormData(node('search'))));
+ const {tickets}=await request('support');node('tickets').replaceChildren();
+ for(const ticket of tickets){
+  const p=document.createElement('p'),answer=document.createElement('textarea'),button=document.createElement('button');
+  p.textContent=[ticket.owner,ticket.order_id,ticket.body].filter(Boolean).join(' · ');answer.maxLength=800;answer.placeholder='回复用户';button.textContent='发送回复';
+  node('tickets').append(p,answer,button);button.onclick=run(async()=>{await request('support/'+ticket.id,{reply:answer.value});await load();});
+ }
  node('list').replaceChildren();node('issues').replaceChildren();
  for(const o of data.orders){
    const row=node('list').insertRow();

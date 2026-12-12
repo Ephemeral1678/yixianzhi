@@ -2,7 +2,7 @@ const {chromium}=require('@playwright/test'),assert=require('node:assert/strict'
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const folder=fs.mkdtempSync(path.join(os.tmpdir(),'yxz-member-'));
 Object.assign(process.env,{NODE_ENV:'test',DEMO_MODE:'false',AUTH_SECRET:crypto.randomUUID(),ADMIN_TOKEN:crypto.randomUUID(),
- DATA_DIR:folder,OPENROUTER_API_KEY:'',DASHSCOPE_API_KEY:'',DM_ACCESS_KEY_ID:'',DM_ACCESS_KEY_SECRET:''});
+ DATA_DIR:folder,OPENROUTER_API_KEY:'fixture',AI_IMAGE_PROVIDER:'openrouter',OPENROUTER_INSPECT_MODEL:'check',OPENROUTER_TRYON_MODEL:'try',AI_GLOBAL_DAILY_MICRO_USD:'10000',AI_USER_DAILY_MICRO_USD:'1000',AI_MAX_OPENROUTER_MICRO_USD:'100',DASHSCOPE_API_KEY:'',DM_ACCESS_KEY_ID:'',DM_ACCESS_KEY_SECRET:''});
 global.fetch=async()=>{throw Error('External calls disabled');};
 const app=require('../server/server'),pay=require('../server/payments'),auth=require('../server/auth');
 const {ensureUser,db}=require('../server/database');
@@ -40,11 +40,13 @@ pay.query=async o=>({success:paid,tradeId:'test-'+o.id,id:o.id,channel:o.channel
   assert.equal(await page.evaluate(()=>localStorage.getItem('channel')),'alipay');
   await page.click('#ordersTab');
   await page.waitForSelector('.order button');assert.match(await page.locator('#orderRows').innerText(),/待支付/);
+  await page.evaluate(()=>{window.paymentNotes=[];new MutationObserver(()=>window.paymentNotes.push(document.querySelector('#notice').textContent)).observe(document.querySelector('#notice'),{childList:true,subtree:true});});
   paid=true;
   await page.locator('.order button').first().click();await page.click('#confirmPay');
   await page.waitForFunction(()=>document.querySelector('#accountCard').textContent.includes('120 次'));
   await page.waitForFunction(()=>document.querySelector('#orderRows').textContent.includes('已支付'));
   assert.equal(db.prepare('SELECT count(*) n FROM orders').get().n,1);
+  const notes=await page.evaluate(()=>window.paymentNotes);assert.ok(notes.some(n=>n.includes('正在确认支付结果')));assert.ok(!notes.some(n=>n.includes('支付未完成')));
   await page.screenshot({path:'artifacts/membership-orders.png'});
   await visit('membership.html#rules');assert.match(await page.locator('#rules').innerText(),/不自动续费/);
   await visit('tryon.html');await page.waitForFunction(()=>document.querySelector('[data-credit]').textContent.includes('120 次'));

@@ -27,8 +27,9 @@ function validate(input,{refs=false}={}) {
   for(const k of ['customItems','customOutfits','models','history']) for(const i of s[k]) if(!i || typeof i!=='object'||typeof i.id!=='string'||!/^[\w-]{1,120}$/.test(i.id)) throw fail('记录格式错误');
   for(const i of s.customItems) {try{WM.validate(i);}catch(e){throw fail(e.message);}}
   s.customItems=s.customItems.map(WM.normalize);
-  if(s.dataVersion!==undefined&&![2,3].includes(s.dataVersion))throw fail('不支持的数据版本');
-  for(const o of s.customOutfits)if(typeof o.name!=='string'||o.name.length>80||!Array.isArray(o.items)||o.items.length<1||o.items.length>4||new Set(o.items).size!==o.items.length||o.items.some(id=>typeof id!=='string'||!/^[\w-]{1,120}$/.test(id)))throw fail('搭配格式错误');
+  if(s.dataVersion!==undefined&&![2,3,4].includes(s.dataVersion))throw fail('不支持的数据版本');
+  for(const o of s.customOutfits)if(typeof o.name!=='string'||o.name.length>80||!Array.isArray(o.items)||o.items.length<1||o.items.length>7||new Set(o.items).size!==o.items.length||o.items.some(id=>typeof id!=='string'||!/^[\w-]{1,120}$/.test(id)))throw fail('搭配格式错误');
+  for(const o of s.customOutfits)if(o.layout!==undefined){try{o.layout=WM.layout(o.layout,o.items);}catch(e){throw fail(e.message);}}
   for(const o of s.customOutfits)if(o.context!==undefined){try{o.context=WM.context(o.context);}catch(e){throw fail(e.message);}}
   const imagePaths=new Set(['account.avatar',...s.customItems.flatMap((_,i)=>['dataUrl','originalImage','cutoutImage'].map(k=>`customItems.${i}.${k}`)),...s.models.map((_,i)=>`models.${i}.dataUrl`),...s.history.map((_,i)=>`history.${i}.image`)]);
   function walk(v,p='') {

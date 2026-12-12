@@ -1,6 +1,6 @@
 # 本地 AI 接入契约
 
-更新：2026-11-22；应用 1.6.0；adapter protocol=1。接口和替身验证已实现，此文描述 AI_IMAGE_PROVIDER=local 的自建服务契约。另有 [云端图片适配器](../core/deployment.md)，两者均待真实服务联调。实现位于 server/ai/local-gateway.js 和 server/ai-service.js。
+更新：2026-11-22；应用 1.7.0；adapter protocol=1。接口和替身验证已实现，此文描述 AI_IMAGE_PROVIDER=local 的自建服务契约。另有 [云端图片适配器](../core/deployment.md)，两者均待真实服务联调。实现位于 server/ai/local-gateway.js 和 server/ai-service.js。
 
 ## 部署边界
 
@@ -30,11 +30,19 @@ server/.env.example 中已提供：LOCAL_AI_URL、LOCAL_AI_TOKEN、LOCAL_AI_VERS
 {"kind":"INSPECT","actionId":"inspect-user-action-001","input":{"image":"media:<sha256>","purpose":"garment","target":"上衣"}}
 ~~~
 
-人物检查为 purpose=person,target=full_body；衣物为 purpose=garment,target=上衣/下装/鞋子/连体裙。POST /api/ai/operations 返回202和 operationId；GET /api/ai/operations/:id 查询。检查完成结果为 inspection=passed/rejected/needs_selection，附 reason 和可选 suggestions。只有 passed 可以继续。
+人物检查为 purpose=person,target=full_body；衣物为 purpose=garment,target=上衣/下装/鞋子/连体裙/外套/包包/配饰。POST /api/ai/operations 返回202和 operationId；GET /api/ai/operations/:id 查询。检查完成结果为 inspection=passed/rejected/needs_selection，附 reason 和可选 suggestions。只有 passed 可以继续。
 
 ~~~json
 {"kind":"CUTOUT","actionId":"cutout-user-action-001","input":{"itemId":"c_<uuid>","image":"media:<original-sha256>","target":"上衣","inspectionId":"<garment-inspection-operation-id>"}}
 ~~~
+
+1.7.0 的客户端使用下列请求，用户只确认一次。服务端把检查和生成分别发送给 adapter。包包与配饰只用于画布，生成前需移除。检查子请求有独立的关联编号，额度和任务状态归属同一个 TRYON 操作。
+
+~~~json
+{"kind":"TRYON","actionId":"tryon-integrated-001","input":{"workflow":"checked-v1","modelImage":"media:<person-sha256>","modelId":"u_<uuid>","items":[{"id":"c_<uuid>","category":"外套","image":"media:<garment-sha256>"}],"context":{"date":"2026-12-13","scene":"通勤","temperature":8}}}
+~~~
+
+已有独立检查凭据的兼容请求仍可用。不能把两种格式混在同一请求中。
 
 ~~~json
 {"kind":"TRYON","actionId":"tryon-user-action-001","input":{"modelImage":"media:<person-sha256>","modelId":"u_<uuid>","inspectionId":"<person-inspection-operation-id>","items":[{"id":"c_<uuid>","category":"上衣","image":"media:<garment-sha256>","inspectionId":"<garment-inspection-operation-id>"}],"scene":"通勤","outfitId":"o_<uuid>","context":{"date":"2026-11-23","scene":"通勤","temperature":18}}}

@@ -1,5 +1,5 @@
 const Membership = (() => {
-  const limit='本月次数已用完，去订阅或升级';
+  const limit='本期次数已用完';
   const date=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
   const amount=fen=>'¥'+(fen/100).toFixed(2).replace(/\.00$/,'');
   async function api(path,body){
@@ -12,8 +12,9 @@ const Membership = (() => {
   }
   function description(a){
     const prefix={trial:'今日试用',member:a.plan?.name,expired:'会员已到期',free:'试用已结束'}[a.type];
-    return '本月剩余次数 · '+prefix+' '+a.remaining+' 次'+(a.held?'（处理中 '+a.held+' 次）':'');
+    return (a.type==='trial'?'今日免费剩余':prefix+' · 本期剩余')+' '+a.remaining+' 次'+(a.held?'（处理中 '+a.held+' 次）':'');
   }
+  const exhausted=(a,sale)=>a.held?'任务正在处理，失败后次数会退回':a.type==='trial'?'今日试用已用完，明天恢复':sale?.available?limit+'，可查看套餐':sale?.reason||limit;
   let sequence=0;
   async function refresh(){
     const tags=document.querySelectorAll('[data-credit]');
@@ -22,14 +23,14 @@ const Membership = (() => {
     let notice='登录后查看剩余次数';
     if(AppAPI.demo)notice='本地演示 · 不扣次数';
     else if(Store.get().account?.token){
-      try{const {account}=await api('/api/membership');notice=account.remaining?description(account):limit;}
+      try{const {account,sale}=await api('/api/membership');notice=account.remaining?description(account):exhausted(account,sale);}
       catch{notice='本月剩余次数 · 暂时无法查询';}
     }
     if(seq===sequence)tags.forEach(t=>{t.textContent=notice;if(notice===limit)t.closest('a').href='membership.html';});
   }
   async function preflight(){
-    const {account}=await api('/api/membership');
-    if(!account.remaining){refresh();throw Error(limit);}
+    const {account,sale}=await api('/api/membership');
+    if(!account.remaining){refresh();throw Error(exhausted(account,sale));}
   }
   // The wallet may return after Android has recreated the activity.
   async function recover(){
@@ -45,5 +46,5 @@ const Membership = (() => {
   }
   addEventListener('app-ready',()=>{refresh();recover();});
   addEventListener('pageshow',refresh);
-  return {api,description,amount,date,preflight,refresh,limit};
+  return {api,description,amount,date,preflight,refresh,limit,exhausted};
 })();

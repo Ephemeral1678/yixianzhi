@@ -17,10 +17,11 @@ app.use(express.json({limit:'30mb'}));
 const route=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res)).catch(next);
 const token=req=>(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
 function requireLogin(req,res,next){const email=auth.verifyToken(token(req));if(!email)return res.status(401).json({error:'请重新登录'});req.userEmail=email;next();}
-app.get('/api/health',(req,res)=>res.json({ok:true,service:'yixianzhi',syncVersion:2,dataVersion:3,demo:auth.demo,aiReady:require('./ai/local-gateway').capabilities().TRYON.available}));
+app.get('/api/health',(req,res)=>res.json({ok:true,service:'yixianzhi',syncVersion:2,dataVersion:4,demo:auth.demo,aiReady:require('./ai/local-gateway').capabilities().TRYON.available}));
 app.get('/api/ai/capabilities',(req,res)=>{const capabilities=require('./ai/local-gateway').capabilities();for(const kind of ['RECOMMEND','VALIDATE']){try{ai.configured(kind);capabilities[kind]={available:true,connectionVerified:false};}catch(e){capabilities[kind]={available:false,reason:e.message,connectionVerified:false};}}res.json({protocol:1,capabilities});});
 app.use(auth.router);
 billingRoutes.install(app,requireLogin);
+require('./experience').install(app,requireLogin,route);
 app.post('/api/auth/logout',requireLogin,route((req,res)=>{auth.revoke(token(req));res.json({ok:true});}));
 app.post('/api/account/delete',requireLogin,route((req,res)=>{if(req.body.confirm!=='DELETE')throw control.fail('请确认注销账号');auth.confirmDeletion(req.userEmail,req.body.code);res.json(auth.remove(req.userEmail));}));
 app.get('/api/consents',requireLogin,route((req,res)=>res.json({ai_processing:control.consent(req.userEmail),analytics:control.consent(req.userEmail,'analytics')})));
@@ -28,13 +29,18 @@ app.post('/api/consents',requireLogin,route((req,res)=>res.json(control.setConse
 app.post('/api/media/upload',requireLogin,route((req,res)=>{media.collect(req.userEmail);res.json({ref:media.upload(req.userEmail,req.body.image)});}));
 app.get('/api/media/:id',requireLogin,route((req,res)=>res.json({dataUrl:media.read(req.userEmail,req.params.id)})));
 app.post('/api/media/collect',requireLogin,route((req,res)=>res.json({deleted:media.collect(req.userEmail)})));
-const requireDataVersion=(req,res,next)=>req.body.clientDataVersion===3?next():res.status(426).json({error:'请更新衣先知后再同步，旧版无法保留衣物归属和原图',code:'CLIENT_UPDATE_REQUIRED'});
+const requireDataVersion=(req,res,next)=>req.body.clientDataVersion===4?next():res.status(426).json({error:'请更新衣先知后再同步，旧版无法保留画布和新分类',code:'CLIENT_UPDATE_REQUIRED'});
 app.post('/api/sync/pull',requireLogin,requireDataVersion,route((req,res)=>res.json(sync.pull(req.userEmail,req.body))));
 app.post('/api/sync/push',requireLogin,requireDataVersion,route((req,res)=>res.json(sync.push(req.userEmail,req.body))));
 app.post('/api/state/pull',requireLogin,route((req,res)=>{if(db.prepare('SELECT 1 FROM sync_migrations WHERE owner=?').get(req.userEmail))throw control.fail('请更新 App 后使用增量同步',426);res.json(state.pull(req.userEmail));}));
 app.post('/api/state/push',requireLogin,route((req,res)=>{if(req.body.schemaVersion!==1)throw control.fail('不支持的数据版本');res.json(state.push(req.userEmail,req.body.state,req.body.expectedVersion));}));
 app.post('/api/ai/operations',requireLogin,route((req,res)=>res.status(202).json(actions.run(req.userEmail,req.body.actionId,{...req.body,path:req.path},()=>ai.start(req.userEmail,req.body.kind,req.body.input||{},!!req.body.retry)))));
-app.get('/api/ai/operations',requireLogin,route((req,res)=>res.json({operations:db.prepare('SELECT id FROM ai_operations WHERE owner=? ORDER BY (status IN (\'queued\',\'running\')) DESC,updated_at DESC LIMIT 100').all(req.userEmail).map(r=>ai.result(req.userEmail,r.id))})));
+app.get('/api/ai/operations',requireLogin,route((req,res)=>{
+ const before=Number(req.query.before||Number.MAX_SAFE_INTEGER);
+ if(!Number.isSafeInteger(before)||before<1)throw control.fail('页码无效');
+ const list=db.prepare('SELECT rowid cursor,id FROM ai_operations WHERE owner=? AND rowid<? ORDER BY rowid DESC LIMIT 101').all(req.userEmail,before);
+ res.json({operations:list.slice(0,100).map(r=>ai.result(req.userEmail,r.id)),next:list.length>100?list[99].cursor:null});
+}));
 app.get('/api/ai/operations/:id',requireLogin,route((req,res)=>res.json(ai.result(req.userEmail,req.params.id))));
 app.post('/api/ai/operations/:id/retry',requireLogin,route((req,res)=>res.status(202).json(actions.run(req.userEmail,req.body.actionId,{...req.body,path:req.path},()=>ai.retry(req.userEmail,req.params.id)))));
 function readySplit(req,res,next){try{if(typeof req.body.image==='string'&&req.body.image.startsWith('media:'))media.validateRefs(req.userEmail,req.body.image);else state.decodeImage(req.body.image);next();}catch(e){next(e);}}

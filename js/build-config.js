@@ -1,1 +1,1 @@
-window.APP_BUILD = {debug:true,version:'1.6.0'};
+window.APP_BUILD = {debug:true,version:'1.7.0'};

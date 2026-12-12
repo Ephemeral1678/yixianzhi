@@ -197,17 +197,19 @@
 <script src="js/build-config.js"></script>
 <script src="js/runtime.js"></script>
 <script src="js/wardrobe-model.js"></script><script src="js/entities.js"></script><script src="js/media-cache.js"></script><script src="js/consent.js"></script><script src="js/persistence.js"></script><script src="js/backup.js"></script>
-</head>
+<link rel="stylesheet" href="css/board.css"></head>
 <body data-page="tryon">
 <div class="app">
 
   <div class="stage">
     <div class="stage-top">
       <button class="iconbtn" onclick="history.length > 1 ? AppNav.back() : AppNav.go('home.html')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
-      <span class="grow"></span>
+      <div class="switch-mode"><button id="showBoard">搭配画布</button><button id="showPerson">真人试穿</button></div>
       <div class="model-switch" id="modelSwitch" title="切换模特" role="button" tabindex="0" aria-label="切换模特"></div>
     </div>
 
+    <div id="boardSpace" class="flat-space"><div id="flatBoard"></div></div>
+    <div class="board-tools" id="boardTools"><button id="zoomIn" aria-label="放大所选单品">＋</button><button id="zoomOut" aria-label="缩小所选单品">−</button><button id="resetLayout">重排</button></div>
     <div class="model-wrap" id="modelWrap">
       <img class="base" src="assets/ph/model.svg" id="modelImg" alt="试衣模特">
     </div>
@@ -218,7 +220,7 @@
 
     <span id="previewKind" class="preview-kind">搭配预览</span>
     <div class="tryon-controls"><a href="membership.html#rules" style="display:block;text-align:center;color:#333;font-size:12px;line-height:20px"><span data-credit>本月剩余次数 · 查询中</span> · 计次说明 ›</a><div id="outfitContext" class="outfit-context" aria-live="polite"></div><div class="tryon-actions"><button class="btn btn-ghost" id="btnSaveOutfit">保存搭配</button><button class="btn btn-ghost" id="btnSuggest">选一套</button><button class="btn btn-ghost" id="btnAI">AI 推荐</button><button class="btn btn-primary" id="btnGenerate">生成试穿</button></div></div>
-    <div class="gen-loading" id="genLoading" role="status"><span class="spinner"></span><span>正在生成，可离开本页</span></div>
+    <div class="gen-loading" id="genLoading" role="status"><span class="spinner"></span><span id="stageProgress">正在准备照片，请留在本页</span><a hidden id="openTasks" href="history.html#tasks">查看任务</a></div>
   </div>
 
   <div class="drawer">
@@ -246,7 +248,7 @@
 
 
 
-<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/ai.js","js/pages/tryon.js"]</script>
+<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/ai.js","js/board.js","js/pages/tryon.js"]</script>
 <script src="js/bootstrap.js" defer></script>
 </body>
 </html>

@@ -97,13 +97,3 @@
   renderGrid();
 
 window.addEventListener('data-synced',()=>renderGrid());
-
-let taskPolling=false;
-async function refreshTasks(){if(taskPolling||AppAPI.demo||!Store.get().account?.token)return;taskPolling=true;const key=LocalState.key,epoch=LocalState.epoch;try{
- const response=await AppAPI.request('/api/ai/operations');const data=await response.json();if(!response.ok)throw Error(data.error||'任务读取失败');if(key!==LocalState.key||epoch!==LocalState.epoch)return;
- const tasks=data.operations.filter(o=>o.status!=='done'||o.kind==='INSPECT'&&o.inspection!=='passed'||o.kind==='CUTOUT'&&!o.applied);
- $('#taskList').innerHTML=tasks.map(o=>'<div style="padding:16px 0;border-bottom:1px solid var(--line)"><strong>'+({TRYON:'试穿',RECOMMEND:'搭配推荐',SPLIT:'衣物整理',VALIDATE:'照片检查',INSPECT:'照片检查',CUTOUT:'去背景'}[o.kind]||'AI 任务')+'</strong><p style="margin:8px 0">'+escapeHTML(({queued:'排队中',running:'正在处理，可稍后回来查看'}[o.status]||({failed:'处理失败 · ',unknown:'结果未知 · '}[o.status]||'')+(o.error||o.reason||'任务未完成')))+'</p>'+(['failed','unknown'].includes(o.status)?(o.kind==='SPLIT'?'<a href="wardrobe.html" class="btn btn-ghost">查看衣橱任务</a>':'<button class="btn btn-ghost" data-task-retry="'+o.operationId+'">重试</button>'):'')+'</div>').join('');
- $('#taskList').querySelectorAll('[data-task-retry]').forEach(button=>button.onclick=async()=>{if(!confirm(['TRYON','RECOMMEND'].includes(tasks.find(o=>o.operationId===button.dataset.taskRetry)?.kind)?'重试可能再次消耗额度，成功扣 1 次。继续吗？':'重试会再次调用 AI，不扣会员次数。继续吗？'))return;button.disabled=true;try{await Consent.ensure();if(key!==LocalState.key||epoch!==LocalState.epoch||LocalState.locked)return;await AI.submit('/api/ai/operations/'+button.dataset.taskRetry+'/retry',{});toast('任务已提交');}catch(e){if(!e.handled)toast(e.message);}finally{button.disabled=false;refreshTasks();}});
- await CloudSync.run();
-}catch(e){if(key===LocalState.key&&epoch===LocalState.epoch)$('#taskList').textContent='任务状态暂时无法读取，可稍后重试';}finally{taskPolling=false;}}
-refreshTasks();setInterval(refreshTasks,5000);

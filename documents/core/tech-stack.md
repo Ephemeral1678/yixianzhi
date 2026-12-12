@@ -62,4 +62,4 @@ flowchart LR
 
 `www/` 是生成目录，产品静态目录只公开该目录，运营页仅经 /ops 路由提供，查询与操作须验证管理员令牌。SQLite、密钥、参考仓库、文档和测试均不得进入 APK 的网页资源包。
 
-生产部署使用 Caddy、独立快照容器、单进程应用和 SQLite v5。微信及支付宝客户端通过 Capacitor PaymentPlugin 接入。服务端结算详见 [M5](../modules/m5-billing.md)。
+生产部署使用 Caddy、独立快照容器、单进程应用和 SQLite v6。微信及支付宝客户端通过 Capacitor PaymentPlugin 接入。服务端结算详见 [M5](../modules/m5-billing.md)。

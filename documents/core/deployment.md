@@ -1,6 +1,6 @@
 # 生产部署与 Android 构建
 
-版本 1.6.0，单实例 Node.js 24、SQLite、私有媒体和 Caddy。正式上线前需独立完成公网、邮件、商户、真实模型与正式签名设备验证。当前验证结果见[测试记录](../testing/latest.md)。
+版本 1.7.0，单实例 Node.js 24、SQLite、私有媒体和 Caddy。正式上线前需独立完成公网、邮件、商户、真实模型与正式签名设备验证。当前验证结果见[测试记录](../testing/latest.md)。
 
 ## 本机开发
 
@@ -74,3 +74,10 @@ $env:APP_API_ORIGIN = 'https://wardrobe.example.org'
 ```
 
 发布构建缺少 HTTPS 根地址时失败。运行时忽略调试版保存的地址与演示选项。网页生产构建使用同源请求。release-unsigned.apk 需要另外使用受保护的正式签名，调试包和正式包不要混用。升级前建议导出 .yxz，签名不同无法覆盖安装。支付 App 回跳、相机、系统返回和原生文件选择必须用对应签名的真机验收。
+
+## 1.7.0 上线前配置
+
+- 更新前备份数据库和私有图片目录，在副本上验证恢复。先升级服务到 SQLite 6，再使用支持 dataVersion 4 的客户端。旧版同步被拒绝时不要删除原设备数据。
+- SERVICE_OPERATOR、SUPPORT_EMAIL 应填写实际运营方和可收信的客服邮箱。用户可以从设置或订单提交反馈，运营人员在 /ops 查询后回复。发布前按实际供应商和留存策略复核帮助页协议及隐私说明。
+- 模板采用 MEMBERSHIP_SALES=off，完成渠道和模型联调后设为 on 并重启。关闭时会阻止新购、续费和继续发起支付。出现上游故障时可手动暂停，不影响已付款查单和到账。开启前配置真实模型和渠道，完成商户测试。服务端也会检查配额、预算和近期连续失败，不能据此保证上游一直可用。
+- WEATHER_CONTACT 留空关闭城市预报。启用前填可联系的邮箱或 HTTPS 页面，作为请求 User-Agent 中的部署者信息。仅在用户选城市后按公共城市坐标请求 [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation)。遵守[使用要求](https://api.met.no/doc/TermsOfService)，保留 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名和取整说明。服务单实例按城市合并请求，缓存至 HTTP Expires 与一小时两者中较晚的时间，失败后等待五分钟。无定位权限需求。

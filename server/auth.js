@@ -61,7 +61,7 @@ function remove(email){db.prepare('UPDATE accounts SET active=0 WHERE email=?').
  // Keep aggregate spend under an unlinkable random owner, so deletion cannot refund the global budget.
  db.prepare('UPDATE ai_usage SET owner=? WHERE owner=?').run('deleted:'+crypto.randomUUID(),email);
  db.prepare('DELETE FROM operation_inputs WHERE id IN (SELECT id FROM ai_operations WHERE owner=?)').run(email);
- for(const table of ['consents','ai_operations','entities','changes','sync_migrations','mutations','media_age'])db.prepare('DELETE FROM '+table+' WHERE owner=?').run(email);
+ for(const table of ['support','photo_checks','consents','ai_operations','entities','changes','sync_migrations','mutations','media_age'])db.prepare('DELETE FROM '+table+' WHERE owner=?').run(email);
  const exact=new Set(['otp:','otp-delete:','login:tries:','delete:tries:','send:login:','send:delete:','send:'].map(p=>p+email));
  for(const [k,v]of store.entries(''))if(exact.has(k)||/^quota:[A-Z]+:(.*):\d{4}-\d{2}-\d{2}$/.exec(k)?.[1]===email||k.startsWith('segment-idem:'+email+':')||v?.owner===email){if(k.startsWith('segjob:'))for(const [child]of store.entries(k+':'))store.del(child);store.del(k);}
  db.prepare('DELETE FROM events WHERE email=?').run(email);db.prepare('DELETE FROM user_state WHERE email=?').run(email);

@@ -39,3 +39,7 @@ PNG/JPEG/WebP 单张解码不超过 3 MiB，验证格式头和 SHA-256；账号�
 两设备实体合并、冲突、丢回执、请求期间修改、账号延迟响应、删除去重和旧迁移已测。备份测试用 13 张真实 PNG、超过 30 MiB 图片，覆盖截断、引号文本、旧格式、非法偏好、旧写竞态和写故障导出。原生桥接由替身验证，Android SAF 实机仍待验收。
 
 实现：[同步服务](../../server/sync-v2.js)、[客户端同步](../../js/sync.js)、[媒体](../../server/media.js)、[本机缓存](../../js/media-cache.js)、[备份](../../js/backup.js)。
+
+## 数据版本 4
+
+实体协议仍为 v2。客户端在 pull、push 均传 clientDataVersion 4，旧版本通过升级后可继续同步。新增分类仍通过 customItems.cat 保存。画布布局随 customOutfits 同步，使用同一实体版本解决并发编辑冲突。导入旧备份时保留稳定 ID，缺少布局时自动排版。

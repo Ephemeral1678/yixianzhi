@@ -1,0 +1,39 @@
+.daily{padding:22px var(--pad) 6px;color:#191a18}
+.daily [hidden],#weatherDialog [hidden]{display:none!important}
+.day-heading,.day-stamp,.day-actions,.look-foot{display:flex;justify-content:space-between;align-items:center}
+.day-heading h1{font-size:clamp(25px,7.1vw,31px);letter-spacing:-.055em;font-weight:750;line-height:1.4}
+#weatherOpen{display:flex;align-items:center;gap:7px;background:none;border:none;color:inherit;font-size:14px;min-height:44px;font-weight:600}
+#weatherOpen svg{width:16px;height:16px}#weatherOpen .sun{width:22px;height:22px}
+#mixScene{display:flex;align-items:center;gap:6px;margin:10px 0 14px}
+#mixScene button{border:none;padding:0;flex:1;font-size:14px;color:#535554;min-height:44px;background:#f5f5f4;border-radius:24px}
+#mixScene [aria-pressed=true]{color:white;background:#1d1d1d;font-weight:600}
+.lookbook{isolation:isolate;background:#f1f1ed;border-radius:26px;padding:16px;position:relative;overflow:hidden}
+.day-stamp{font-size:13px;font-weight:600;position:relative;z-index:1;pointer-events:none}
+.day-stamp a{display:flex;align-items:center;gap:6px;color:inherit;text-decoration:none;pointer-events:auto;min-height:44px;margin:-10px 0}
+.day-stamp a:before{content:"";width:8px;height:8px;border-radius:50%;background:#1d1d1d}
+#dayCounter{font-size:12px;letter-spacing:1.8px;font-variant-numeric:tabular-nums}
+#dayImages{height:clamp(222px,33svh,330px);position:relative;display:grid;place-items:center}
+#dayImages>div{mix-blend-mode:multiply;position:absolute;display:grid;place-items:center;width:50%;height:55%;left:0;top:3%}
+#dayImages>div img{min-width:0;min-height:0;width:100%;height:100%;object-fit:contain;position:absolute}
+#dayImages>[data-category="上衣"]{transform:rotate(-7deg);left:1%;width:51%;height:62%;top:1%}
+#dayImages>[data-category="下装"]{left:49%;width:50%;height:89%;top:5%;transform:rotate(6deg)}
+#dayImages>[data-category="鞋子"]{top:60%;left:6%;width:43%;height:37%;transform:rotate(-6deg)}
+#dayImages>[data-category="连体裙"]{width:58%;height:93%;left:33%;top:3%;transform:rotate(5deg)}
+#dayImages>[data-category="外套"]{width:46%;height:59%;left:1%;top:1%;transform:rotate(-6deg)}
+#dayImages:has([data-category="外套"])>[data-category="上衣"]{left:30%;top:19%;height:37%;width:30%;transform:rotate(5deg);z-index:2}
+#dayImages[data-count="1"]>div{height:84%;width:80%;left:10%;top:8%}
+#dayNote{font-size:13px;line-height:1.5;color:#50504c;min-height:24px;margin:4px 0 9px}
+.day-actions{gap:10px}.day-actions button{min-height:48px;flex:1;border:0;background:white;border-radius:26px;font-size:15px;font-weight:600;display:flex;justify-content:center;align-items:center;gap:8px;color:#171715}
+.day-actions .ui-icon{width:20px;height:20px}.day-actions #useSet{flex:1.5;background:#fff958}
+#addFirst{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#20201f;text-decoration:none;margin:10px 0 0;min-height:44px;font-weight:500}
+#addFirst svg{width:20px}
+#weatherByline{font-size:12px;color:#585858;margin:10px 0;line-height:1.7}#weatherByline a{color:inherit}
+#weatherHint{font-size:14px;color:#555;line-height:1.6}
+[data-page=home] .home-modes{padding:18px var(--pad) 8px;display:flex;align-items:center;gap:18px;border-top:1px solid #ececea;margin:12px 0 0}
+[data-page=home] .home-modes .btn{flex:none;font-weight:600;font-size:15px;padding:0;min-height:44px;background:transparent;color:#666;border:none}
+[data-page=home] .home-modes .btn-primary{font-size:20px;color:#191919;font-weight:750}
+[data-page=home] .home-modes a.btn{margin-left:auto;color:#191919;font-size:14px}
+@media(max-height:680px){.daily{padding-top:10px}#mixScene{margin-top:6px}#dayImages{height:200px}}
+@media(min-width:780px){[data-page=home] .app{max-width:1010px;display:grid;grid-template-columns:1fr 1fr;align-content:start;grid-template-rows:auto auto auto auto 1fr;column-gap:24px}[data-page=home] .home-head{grid-column:1/-1}.daily{grid-row:2/6;min-width:0}[data-page=home] .home-modes{border:none}[data-page=home] .app>*{min-width:0}}
+
+@media(min-width:780px){[data-page=home] .tabbar{max-width:1010px;width:100%}}

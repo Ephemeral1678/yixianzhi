@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import com.tencent.mm.opensdk.modelbase.BaseReq;
 import com.tencent.mm.opensdk.modelbase.BaseResp;
+import com.tencent.mm.opensdk.modelpay.PayResp;
 import com.tencent.mm.opensdk.openapi.IWXAPIEventHandler;
 import com.tencent.mm.opensdk.openapi.WXAPIFactory;
 
@@ -25,5 +26,13 @@ public class WXPayEntryActivity extends Activity implements IWXAPIEventHandler {
         } catch (Exception e) { finish(); }
     }
     @Override public void onReq(BaseReq req) { finish(); }
-    @Override public void onResp(BaseResp resp) { finish(); }
+    @Override public void onResp(BaseResp resp) {
+        if (resp instanceof PayResp && resp.errCode == BaseResp.ErrCode.ERR_USER_CANCEL) {
+            String order = ((PayResp) resp).extData;
+            if (order != null && order.matches("[a-f0-9]{32}")) {
+                getSharedPreferences("checkout", 0).edit().putString("cancelled", order).apply();
+            }
+        }
+        finish();
+    }
 }

@@ -14,6 +14,9 @@ const app=require('../server/server');
   await visit('tryon.html?items=remote_top,remote_bottom');await page.locator('#btnAI').click();await page.waitForFunction(()=>!document.querySelector('#btnAI').disabled);assert.equal(operations.filter(x=>x.body.kind==='RECOMMEND').length,1);assert.equal(operations.filter(x=>x.body.kind==='TRYON').length,0);
   await page.locator('#btnGenerate').click();await page.waitForFunction(()=>Store.get().history.length===1);assert.equal(operations.filter(x=>x.body.kind==='TRYON').length,1);await page.waitForFunction(()=>!document.querySelector('#btnGenerate').disabled);
   await page.reload();await page.waitForFunction(()=>window.APP_READY);await page.waitForTimeout(100);assert.equal(operations.filter(x=>x.body.kind==='TRYON').length,1);
+  await visit('history.html#tasks');await page.waitForSelector('.task-images img');assert.equal(await page.locator('.task-images img').count(),2);
+  await page.locator('.task-actions button').filter({hasText:'保存搭配'}).click();await page.fill('.product-dialog [name=name]','任务找回');await page.click('.product-dialog .btn-primary');await page.waitForFunction(()=>Store.get().customOutfits.some(o=>o.name==='任务找回'));assert.equal(operations.length,2);
+  await page.screenshot({path:'artifacts/task-center.png'});await visit('membership.html#usage');await page.waitForSelector('#usageRows .ledger-row');assert.equal(await page.locator('#usageRows .ledger-row').count(),2);
   await visit('history.html');await page.waitForFunction(()=>document.querySelectorAll('.hcard').length===1);assert.match(await page.locator('#grid').innerText(),/演示拼贴/);
   await visit('connection.html');
   // Real PNG bytes, 13 images at about 2.5 MiB each, exceed the former 30 MiB ceiling.

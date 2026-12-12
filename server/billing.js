@@ -38,7 +38,7 @@ function account(owner,now=Date.now()){
 function availablePeriod(owner,kind){
   if(!['TRYON','RECOMMEND'].includes(kind))return null;
   const a=account(owner);
-  if(!a.remaining)throw fail('本月次数已用完，去订阅或升级',429,'MEMBERSHIP_LIMIT');
+  if(!a.remaining)throw fail(a.held?'有任务正在处理，失败会退回次数':a.type==='trial'?'今日试用已用完，明天恢复':a.type==='free'?'试用已结束，仍可查看以前的结果':'本期次数已用完，请查看会员中心',429,'MEMBERSHIP_LIMIT');
   return a.period;
 }
 function reserve(owner,g,op,cycle,period){

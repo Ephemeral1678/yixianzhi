@@ -1,3 +1,4 @@
+const {sale,requireSale}=require('./experience');
 const express=require('express'),crypto=require('node:crypto'),path=require('node:path');
 const b=require('./billing'),pay=require('./payments'),{db,transaction}=require('./database');
 const router=express.Router();
@@ -75,19 +76,21 @@ function admin(req,res,next){
 }
 function install(app,login){
   app.get('/api/membership',login,api((req,res)=>res.json({account:b.account(req.userEmail),
-    plans:b.plans.filter(p=>p.enabled!==false),channels:channels()})));
+    plans:b.plans.filter(p=>p.enabled!==false),channels:channels(),sale:sale(req.userEmail)})));
   app.get('/api/orders',login,api((req,res)=>{
     const owner=req.userEmail,g=require('./auth').generation(owner);
     const orders=db.prepare('SELECT * FROM orders WHERE owner=? AND generation=? ORDER BY created_at DESC').all(owner,g);
-    res.json({orders:orders.map(b.view),account:b.account(owner),channels:channels()});
+    res.json({orders:orders.map(b.view),account:b.account(owner),channels:channels(),sale:sale(req.userEmail)});
   }));
   app.post('/api/orders',login,api((req,res)=>{
+    requireSale(req.userEmail);
     pay.requireReady(req.body.channel);
     const o=transaction(()=>b.create(req.userEmail,req.body));
     res.status(201).json(b.view(o));
   }));
   app.post('/api/orders/:id/pay',login,api(async(req,res)=>{
     const o=b.owned(req.userEmail,req.params.id);
+    requireSale(req.userEmail);
     const args=await pay.checkout(o);
     if(b.owned(req.userEmail,o.id).status!=='pending')throw b.fail('请刷新订单状态',409);
     res.json(args);

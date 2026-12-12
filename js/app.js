@@ -38,7 +38,7 @@ const Store = {
   _cache: null,
   defaults() {
     return {
-      dataVersion: 3, customOutfits: [],
+      dataVersion: 4, customOutfits: [],
       wardrobe: [],   // 衣橱里的单品 id（新用户=基础款）
       customItems: [],                   // 用户上传的单品 {id,name,cat,dataUrl}
       pendingSegments: [],
@@ -62,7 +62,7 @@ const Store = {
     if (!this._cache) {
       try { this._cache = { ...this.defaults(), ...LocalState.record.state }; }
       catch { this._cache = this.defaults(); }
-      this._cache.dataVersion=3; this._cache.customItems=(this._cache.customItems||[]).map(WardrobeModel.normalize);
+      this._cache.dataVersion=4; this._cache.customItems=(this._cache.customItems||[]).map(WardrobeModel.normalize);
       /* 迁移：虚拟模特只保留默认款（高个/微胖/小个子已下线），用户上传的照片模特保留 */
       this._cache.models = this._cache.models.filter(m => m.dataUrl || m.id === "m1");
       if (!this._cache.models.find(m => m.id === "m1")) {
@@ -422,7 +422,7 @@ async function buildSegmentItems(result) {
   return await Promise.all(list.map(async (d, i) => ({
     id: d.id || ("c" + Date.now() + "_" + i + Math.random().toString(36).slice(2, 5)),
     name: d.name || "我的单品",
-    cat: ["上衣", "下装", "鞋子", "连体裙"].includes(d.category) ? d.category : "上衣",
+    cat: WardrobeModel.categories.includes(d.category) ? d.category : "上衣",
     ph: "tee",
     /* 生成图入橱前裁白边+方形规整+压缩（trimToSquare） */
     dataUrl: (d.image||result.image)?.startsWith('media:')?(d.image||result.image):await trimToSquare(d.image||result.image),

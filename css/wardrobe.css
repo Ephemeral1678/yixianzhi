@@ -131,3 +131,8 @@ body[data-page=wardrobe] {
   [data-page=wardrobe] .imgwrap {aspect-ratio:1;}
 }
 @media(prefers-reduced-motion:reduce) {[data-page=wardrobe] .imgwrap img {transition:none;}.scan-ring {animation:none;}}
+
+[data-page=wardrobe] .catbar {display:flex;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+[data-page=wardrobe] .catbar .catdot{flex:none;padding:0 16px;white-space:nowrap}
+
+@media(max-width:760px){[data-page=wardrobe] .catbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding-top:12px}[data-page=wardrobe] .catbar .catdot{padding:0 4px}}

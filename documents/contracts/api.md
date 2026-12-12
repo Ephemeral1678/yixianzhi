@@ -4,7 +4,7 @@
 
 ## 通用约定
 
-JSON 请求/响应，最大 30 MiB。用户接口要求 Authorization: Bearer <token>；验证码登录、健康检查及能力查询例外。注销验证码发送仍需当前会话。身份来自令牌，不能指定 owner。API 响应不缓存。
+JSON 请求/响应，最大 30 MiB。用户接口要求 Authorization: Bearer <token>；验证码登录、公开服务信息、健康检查及能力查询例外。注销验证码发送仍需当前会话。身份来自令牌，不能指定 owner。API 响应不缓存。
 
 错误为 {error,code?}；400 参数错误，401 会话失效，403 未授权，409 幂等或重试冲突，410 输入/图片过期，413 大小或容量限制，426 客户端需升级，429 次数/预算/并发限制，503 服务未配置。实体 CAS 冲突作为 push 结果逐条返回。
 
@@ -12,7 +12,7 @@ JSON 请求/响应，最大 30 MiB。用户接口要求 Authorization: Bearer <t
 
 | 方法与路径 | 输入 | 响应/约束 |
 |---|---|---|
-| GET /api/health | 无 | ok,service=yixianzhi,syncVersion=2,dataVersion=3,demo,aiReady |
+| GET /api/health | 无 | ok,service=yixianzhi,syncVersion=2,dataVersion=4,demo,aiReady |
 | POST /api/auth/send-code | email,purpose=login 或 delete | ok；delete 须登录；非生产演示可返回 devCode |
 | POST /api/auth/login | email,code | email,token,generation；验证码单次消费 |
 | POST /api/auth/logout | {} | 撤销当前会话 |
@@ -22,11 +22,11 @@ JSON 请求/响应，最大 30 MiB。用户接口要求 Authorization: Bearer <t
 | POST /api/media/upload | image:data URL | ref:media:<sha256>；单张 3 MiB |
 | GET /api/media/:id | SHA-256 路径参数 | dataUrl；账号归属检查 |
 | POST /api/media/collect | {} | deleted 数量 |
-| POST /api/sync/pull | clientDataVersion:3,cursor?,watermark?,limit? | entities,cursor,watermark,hasMore,syncVersion |
-| POST /api/sync/push | clientDataVersion:3,mutationId,changes | 每条 status=ok/conflict 与 current；批次最多 100 |
+| POST /api/sync/pull | clientDataVersion:4,cursor?,watermark?,limit? | entities,cursor,watermark,hasMore,syncVersion |
+| POST /api/sync/push | clientDataVersion:4,mutationId,changes | 每条 status=ok/conflict 与 current；批次最多 100 |
 | GET /api/ai/capabilities | 无 | protocol:1,capabilities，每项 available/reason/connectionVerified:false |
 | POST /api/ai/operations | kind,input,actionId,retry? | HTTP 202，operationId,kind,status,updatedAt 及完成结果 |
-| GET /api/ai/operations | 无 | 当前账号最近 100 个 operations |
+| GET /api/ai/operations | before? | 当前账号每页最多 100 个 operations，next 可用于读取更早的任务 |
 | GET /api/ai/operations/:id | 操作 ID | 状态和完成结果；已删试穿返回 deleted |
 | POST /api/ai/operations/:id/retry | actionId | 显式重试，HTTP 202；保留原 ID |
 | POST /api/segment/start | image,requestId,actionId,retry? | jobId；图片可为已上传引用 |
@@ -42,7 +42,7 @@ aiReady 反映本地 TRYON 的配置及预算开关满足，不证明实际连�
 
 push 的 changes 项是 {kind,id,data,deleted,expectedVersion}。列表 kind 为 customItems/customOutfits/models/history；成员为 favorites/wardrobe/deletedItems/processedSegmentTargets，data=true；设置 kind=setting，id 为 account/profile/onboarded/privacyOk/curModel/historySeeded。
 
-账号只同步 nick/avatar。实体最多 64,000 字节；主要列表最多 1000，自配搭配含 1～4 个唯一 ID、名称最多 80 字符。图片必须先上传，仅指定图片字段及 processing.source 可用 media 引用。同步缺 clientDataVersion:3 返回426/CLIENT_UPDATE_REQUIRED。
+账号只同步 nick/avatar。实体最多 64,000 字节；主要列表最多 1000，自配搭配含 1～7 个唯一 ID、名称最多 80 字符。图片必须先上传，仅指定图片字段及 processing.source 可用 media 引用。同步缺 clientDataVersion:4 返回426/CLIENT_UPDATE_REQUIRED。
 
 响应 results 每项为 {key,status,current}；current 包含 kind,id,data,version,deleted。客户端不得把 push 回执当作 pull 游标。分页语义与媒体宽限见 [M4](../modules/m4-sync.md)。
 
@@ -56,7 +56,7 @@ push 的 changes 项是 {kind,id,data,deleted,expectedVersion}。列表 kind 为
 
 ## AI 输入与结果
 
-INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [本地 AI 契约](local-ai.md)。TRYON 增加 inspectionId、每件衣物 inspectionId 和 context；RECOMMEND 为 wardrobe/around/context；VALIDATE 为旧兼容检查。模型/提示词由服务端控制。
+INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [本地 AI 契约](local-ai.md)。TRYON 新客户端使用 checked-v1，兼容路径仍可提交人物和每件衣物的 inspectionId 及 context；RECOMMEND 为 wardrobe/around/context；VALIDATE 为旧兼容检查。模型/提示词由服务端控制。
 
 试穿 done 返回 image 引用、record 与 mock；推荐返回 items/reason；INSPECT 返回 inspection/reason/suggestions；CUTOUT 返回 image/itemId/applied/reason?；旧 VALIDATE 返回 pass 等。SPLIT 由 segment/start 创建，目标 state 为 pending/running/done/fail，稳定衣物 ID 为 c_<jobId>_<index>。父任务 done 不表示所有目标都成功，客户端展示逐件失败。
 
@@ -64,11 +64,11 @@ INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [
 
 ## 会员与订单
 
-用户接口使用登录 Bearer 令牌。时间为 Unix 毫秒，金额为整数分。错误 429 MEMBERSHIP_LIMIT 表示本月次数已用完。客户端不能提交支付成功状态或自行发放次数。
+用户接口使用登录 Bearer 令牌。时间为 Unix 毫秒，金额为整数分。错误 429 MEMBERSHIP_LIMIT 表示当前周期次数用尽或在处理中。客户端不能提交支付成功状态或自行发放次数。
 
 | 方法与路径 | 输入与响应 |
 |---|---|
-| GET /api/membership | account、plans、channels。account 含 type、plan、remaining、limit、held、startsAt、endsAt、renewals |
+| GET /api/membership | account、plans、channels、sale。account 含 type、plan、remaining、limit、held、startsAt、endsAt、renewals |
 | GET /api/orders | 本账号当前代次的 orders、account、channels |
 | POST /api/orders | planId、priceFen、channel（wechat 或 alipay）、requestId。返回订单快照，同一请求号和参数返回同一订单 |
 | POST /api/orders/:id/pay | 仅待支付可用。返回当前渠道 SDK 调用参数，客户端不能据此确认已付 |
@@ -80,3 +80,21 @@ INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [
 | POST /api/ops/reconcile | 管理员提交 date、channel、rows 数组，各行含 id、tradeId、priceFen。仅核对账单 |
 
 回调无需用户令牌，限制 64 KiB，失败记录拒绝事件。管理接口只接受独立 ADMIN_TOKEN，长度至少 24。运营页面入口为 /ops。
+
+## 1.7.0 新接口
+
+除服务信息外，用户接口需要登录，运营接口需要管理员令牌。日期时间均为 Unix 毫秒。用户身份只从服务端会话取得。
+
+| 路径 | 输入及结果 |
+|---|---|
+| GET /api/service-info | 公开返回 operator、email、cities。未配置显示为空 |
+| GET /api/weather?city=北京 | 只接受服务端城市名单。返回 city、updated、rows[{time,temperature}]。温度为摄氏整数。无有效数据时返回 503，界面可改手填 |
+| GET /api/usage?before=… | 当前账号代次的最近 30 笔计次记录，返回 rows、next。每项含 operationId、kind、cycle、status、createdAt、cursor。状态有 held、used、released |
+| GET /api/support | 当前账号最新 50 条反馈及回复，返回 tickets |
+| POST /api/support | body 为 1～800 字字符串，可带当前用户的 orderId。成功 201 并返回 id。每 24 小时限 5 条 |
+| GET /api/ops/support | 运营待处理队列，最早的 100 条优先 |
+| POST /api/ops/support/:id | reply 为 1～800 字，不能覆盖已回复记录 |
+
+会员和订单查询增加 sale.available 与 sale.reason。暂停销售时，创建订单与发起付款返回 503。支付通知、服务端查单和补发仍可用。
+
+新客户端提交 TRYON 时在 input 加 workflow=checked-v1，提供 modelImage、modelId、items[{id,category,image}]、context 等。图片可用账号私有 media 引用。不能混入 inspectionId。复用原有 actionId 接口及查询接口，运行中可带 stage。旧检查凭据路径仍校验归属和原图。RECOMMEND 结果保留 context、items、reason，任务页可再次打开或保存，不再提交模型请求。

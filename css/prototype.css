@@ -256,3 +256,8 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible {outline:2px so
 .outfit-context{font-size:13px;line-height:1.6;padding:6px 18px;color:#444;background:#fff}.outfit-context:empty{display:none}.tryon-actions{flex-wrap:wrap!important}.tryon-actions .btn{flex:1 1 40%;min-height:40px}.product-dialog input,.product-dialog select{max-width:100%;min-width:0}.btn:disabled{opacity:.45;cursor:not-allowed}
 
 [data-page=tryon] .stage{--controls-height:120px}[data-page=tryon] .tryon-controls{position:absolute;bottom:34px;left:14px;right:14px;z-index:6}[data-page=tryon] .tryon-actions{position:static}[data-page=tryon] .outfit-context{padding:4px 2px 8px;max-height:72px;overflow:auto;border-radius:8px}[data-page=tryon] .model-wrap{margin-bottom:calc(var(--controls-height) + 10px);height:calc(100% - var(--controls-height) - 80px)}
+
+.placed-art{display:block;position:relative;width:100%;aspect-ratio:1;grid-column:1/-1;isolation:isolate}
+.placed-art>span{position:absolute;transform:translate(-50%,-50%);display:block}
+.placed-art>span img{display:block;width:100%!important;height:100%!important;object-fit:contain!important;transform:none!important}
+.ocard .collage:has(.placed-art){display:grid;place-items:center}.ocard .placed-art{max-height:150px;max-width:150px}.ocard .ofoot{z-index:101}#hero .placed-art{max-width:320px;grid-column:1/-1;align-self:center;margin:auto;max-height:100%}

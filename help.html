@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>衣先知 · 帮助与协议</title>
+<link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/prototype.css"><link rel="stylesheet" href="css/studio.css">
+<script src="js/build-config.js"></script><script src="js/runtime.js"></script><script src="js/wardrobe-model.js"></script><script src="js/entities.js"></script><script src="js/media-cache.js"></script><script src="js/consent.js"></script><script src="js/persistence.js"></script><script src="js/backup.js"></script></head>
+<body data-page="help"><main class="app help">
+<header><button onclick="AppNav.back()" aria-label="返回"><span data-icon="chevron-left"></span></button><b>帮助与协议</b></header>
+<nav class="seg"><button data-tab="support">联系客服</button><button data-tab="terms">用户协议</button><button data-tab="privacy">隐私政策</button></nav>
+<article id="support"><h1>有什么问题？</h1><p>付款后没看到次数？请先在<a href="membership.html#orders">我的订单</a>查询状态，避免重复付款。</p>
+<form id="feedback" hidden><label>遇到的问题<textarea name="body" required maxlength="800" rows="5" placeholder="请说明操作步骤。不要填写验证码、支付密码或身份证号。"></textarea></label>
+<p id="orderHint"></p><button class="btn btn-primary btn-block">提交反馈</button></form>
+<p id="supportStatus" role="status"></p><section id="ticketList"></section></article>
+<article id="terms" hidden><h1>用户协议</h1>
+<h2>使用衣先知</h2><p>你可以整理衣物、保存穿搭、管理试衣照片。请保管好登录邮箱和验证码，只上传你有权使用的照片。请勿冒用他人身份、滥用服务或上传侵犯他人权益的内容。</p>
+<h2>试穿和建议</h2><p>画布和按条件选搭在手机上完成。AI 推荐和试穿由你主动发起，可能出现色差、比例失真或搭配偏差，不能保证尺码和实际穿着效果。预报温度供选衣参考。</p>
+<h2>订阅与支付</h2><p>套餐价格、次数和生效日期以支付确认页为准，不自动续费。AI 推荐、生成试穿各成功一次扣 1 次，处理中先占用，失败释放，复用已有结果不重复扣次。新任务和重新提交可能产生新的消耗。服务也受当日可用量和处理能力限制。</p>
+<p>支付结果以服务端核实为准。如发生重复扣款、权益未到账或需要申请退款，请在我的订单中关联订单反馈，由客服核实处理。</p>
+<h2>数据和账号</h2><p>更换设备前请确认同步完成或导出备份。服务中断时，本机未同步的修改可能只在当前设备上。注销后无法恢复账号下的衣物和照片，请先备份并处理未完成的订单。</p></article>
+<article id="privacy" hidden><h1>隐私政策</h1>
+<h2>保存在哪里</h2><p>本机保存登录状态、衣物、偏好、试衣照片、搭配和历史记录。登录在线账号后，邮箱用于登录、账号关联和服务通知，资料和照片会同步到所连接的衣先知服务器。邮箱验证码由邮件服务发送。账号独立保存，导出的备份含私人照片，请妥善保管。</p>
+<h2>哪些操作会传给其他服务</h2><p>你同意 AI 处理并主动发起任务后，服务端按用途将所选照片、衣物标签或搭配条件交给配置的本地模型或第三方服务（如 OpenRouter 和对应模型提供方）。撤回授权可阻止新的处理，已经发出的请求无法撤回。用于重试的任务输入保留 7 天，生成结果、原图与衣物记录单独保存。</p>
+<p>选择预报城市后，服务端按城市中心坐标向 MET Norway 获取天气，无需手机定位。选择支付时，支付渠道处理订单号、金额与支付状态。提交反馈时，问题、账号和关联订单供客服核查。</p>
+<h2>你可以控制的资料</h2><p>你可以在设置中管理 AI 与使用统计授权。仅在同意统计后收集使用事件，用于改进产品，保留 30 天。你可以编辑或删除衣物、试衣照片和记录，在服务连接页导出备份，在账号管理中申请注销。仍被其他记录或任务使用的图片会继续保留，失去引用后由服务器定期清理。注销时交易记录会解除账号关联。</p>
+<p>如需更正或删除资料、了解当前服务商或提出隐私问题，请通过本页的联系客服入口反馈。</p></article>
+<footer id="operator"></footer></main>
+<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/pages/help.js"]</script><script src="js/bootstrap.js" defer></script></body></html>

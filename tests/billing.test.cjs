@@ -43,7 +43,7 @@ test('试用按北京时间注册当日算第 1 天，跨零点重置，到期�
  assert.equal(b.account(email,day+3*86400000).remaining,0);
  db.prepare('UPDATE users SET created_at=? WHERE email=?').run(new Date(day-3*86400000).toISOString(),email);
  assert.equal(control.start(email,'RECOMMEND',{n:0},()=>assert.fail()).operationId,op.operationId);
- assert.throws(()=>control.start(email,'TRYON',{n:5},()=>{}),/本月次数已用完，去订阅或升级/);
+ assert.throws(()=>control.start(email,'TRYON',{n:5},()=>{}),e=>e.code==='MEMBERSHIP_LIMIT'&&/试用已结束/.test(e.message));
  assert.equal(control.start(email,'INSPECT',{x:1},async()=>({inspection:'passed'})).status,'queued');
  await tick();
  assert.equal(b.account(email).remaining,0);
@@ -187,4 +187,89 @@ test('付费周期用尽时新套餐立即生效，已扣次数保留在原周�
  const next=b.create(email,{...opts(),planId:'standard',priceFen:2900});
  b.grant({...proof(next),priceFen:2900},'callback');
  assert.equal(b.account(email).period,next.id);assert.equal(b.account(email).remaining,120);
+});
+
+test('组合试穿离页后继续，质检和生成共用一个任务，失败释放占用，按用户复用检查',async t=>{
+ const a=user(),other=user(),old=global.fetch,image='data:image/png;base64,'+fs.readFileSync('assets/real/f-daily-01-top.png').toString('base64');
+ const calls=[];let fail=false;
+ global.fetch=async(url,opts)=>{
+   if(String(url).startsWith(base+'/'))return old(url,opts);
+   assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');
+   const {model}=JSON.parse(opts.body);calls.push(model);
+   return Response.json({choices:[{message:model==='check'?{content:JSON.stringify({status:fail?'rejected':'passed',reason:fail?'主体模糊':'清晰'})}:{images:[{image_url:{url:image}}]}}]});
+ };
+ t.after(()=>{global.fetch=old;});
+ const input={modelImage:image,workflow:'checked-v1',items:[{id:'tee',image,category:'上衣'}]};
+ const send=async(input,who=a)=>{
+   const res=await api('ai/operations',who.token,{kind:'TRYON',input,actionId:crypto.randomUUID()});
+   const op=await res.json();assert.equal(res.status,202,op.error);return op.operationId;
+ };
+ async function settled(id,who=a){
+   for(let i=0;i<150;i++){
+     const row=db.prepare("SELECT status FROM ai_operations WHERE id=?").get(id);
+     if(!['queued','running'].includes(row.status))return (await api('ai/operations/'+id,who.token)).json();
+     await new Promise(r=>setTimeout(r,20));
+   }
+   assert.fail('server did not finish without polling');
+ }
+ const id=await send(input);
+ assert.equal((await send(input)),id);
+ const out=await settled(id);assert.equal(out.status,'done',out.error);
+ assert.deepEqual(calls,['check','check','try']);assert.equal(b.account(a.email).remaining,2);
+ assert.equal(db.prepare('SELECT count(*) n FROM ai_usage WHERE operation_id=?').get(id).n,3);
+ assert.equal((await send(input)),id);
+ const second=await settled(await send({...input,modelId:'new'}));
+ assert.equal(second.status,'done',second.error);assert.deepEqual(calls,['check','check','try','try']);
+ fail=true;
+ const rejected=await settled(await send(input,other),other);
+ assert.equal(rejected.status,'failed');assert.match(rejected.error,/主体模糊/);assert.equal(b.account(other.email).remaining,3);
+ assert.deepEqual((await (await api('usage',a.token)).json()).rows.map(r=>r.status),['used','used']);
+ assert.deepEqual((await (await api('usage',other.token)).json()).rows.map(r=>r.status),['released']);
+ assert.equal((await api('ai/operations/'+id,other.token)).status,404);
+ const invalid=await api('ai/operations',a.token,{kind:'TRYON',input:{...input,items:[{...input.items[0],category:'包包'}]},actionId:crypto.randomUUID()});
+ assert.equal(invalid.status,400);assert.equal(calls.length,5);
+});
+test('暂停销售仍可结算、查单、反馈，用户间隔离，后台可答复',async()=>{
+ const a=user(),other=user(),order=b.create(a.email,opts());
+ process.env.MEMBERSHIP_SALES='off';
+ try{
+   assert.equal((await (await api('membership',a.token)).json()).sale.available,false);
+   assert.equal((await api('orders',a.token,opts())).status,503);
+   assert.equal((await api('orders/'+order.id+'/pay',a.token,{})).status,503);
+   b.grant(proof(order),'callback');
+   assert.equal((await (await api('orders/'+order.id+'/check',a.token,{})).json()).order.status,'paid');
+   const body={orderId:order.id,body:'关于我的订单'};
+   assert.equal((await api('support',other.token,body)).status,404);
+   const {id}=await (await api('support',a.token,body)).json();assert.ok(id);
+   assert.equal((await api('ops/support',a.token)).status,403);
+   assert.equal((await api('ops/support/'+id,process.env.ADMIN_TOKEN,{reply:'请查看次数明细'})).status,200);
+   assert.equal((await (await api('support',a.token)).json()).tickets[0].reply,'请查看次数明细');
+   assert.deepEqual((await (await api('support',other.token)).json()).tickets,[]);
+ }finally{delete process.env.MEMBERSHIP_SALES;}
+ const max=process.env.AI_USER_DAILY_MICRO_USD;
+ try{process.env.AI_USER_DAILY_MICRO_USD='299';assert.equal((await (await api('membership',a.token)).json()).sale.available,false);}
+ finally{process.env.AI_USER_DAILY_MICRO_USD=max;}
+});
+test('预报只接受城市名单，同一城市并发请求和后续读取只取一次',async t=>{
+ const w=require('../server/weather'),old=global.fetch;
+ delete process.env.WEATHER_CONTACT;await assert.rejects(w.forecast('北京'));
+ process.env.WEATHER_CONTACT='test@example.com';let calls=0;
+ t.after(()=>{delete process.env.WEATHER_CONTACT;global.fetch=old;});
+ global.fetch=async(url,options)=>{
+   calls++;assert.equal(new URL(url).hostname,'api.met.no');assert.match(options.headers['User-Agent'],/test@example.com/);
+   return Response.json({properties:{timeseries:[{time:new Date().toISOString(),data:{instant:{details:{air_temperature:9.7}}}}]}});
+ };
+ await assert.rejects(w.forecast('未知城市'));
+ const [one,two]=await Promise.all([w.forecast('北京'),w.forecast('北京')]);
+ assert.deepEqual(one,two);assert.equal((await w.forecast('北京')).rows[0].temperature,10);assert.equal(calls,1);
+});
+test('画布只接收引用内的有效坐标，选搭不超过三套，避免空提示重复',()=>{
+ const rules=require('../js/wardrobe-model');
+ const p={id:'top',x:.2,y:.4,z:1,w:.4};
+ assert.deepEqual(rules.layout([p],['top']),[p]);
+ for(const v of [{x:NaN},{w:2},{y:-1},{z:1.1},{id:'bag'}])assert.throws(()=>rules.layout([{...p,...v}],['top']));
+ const mine=[{id:'skirt',cat:'下装'},{id:'shoe',cat:'鞋子'},{id:'coat',cat:'外套'},...['a','b','c','d'].map(id=>({id,cat:'上衣'}))];
+ const list=rules.choices(mine,null,{scene:'通勤',temperature:6});
+ assert.equal(list.length,3);assert.equal(new Set(list.map(r=>r.items.join(','))).size,3);
+ assert.ok(list.every(r=>r.items.includes('coat')));
 });

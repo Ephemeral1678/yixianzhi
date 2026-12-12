@@ -88,20 +88,21 @@
 <script src="js/build-config.js"></script>
 <script src="js/runtime.js"></script>
 <script src="js/wardrobe-model.js"></script><script src="js/entities.js"></script><script src="js/media-cache.js"></script><script src="js/consent.js"></script><script src="js/persistence.js"></script><script src="js/backup.js"></script>
-</head>
+<link rel="stylesheet" href="css/studio.css"></head>
 <body data-page="history">
 <div class="app" id="appRoot">
 
   <div class="pagehead" style="padding-top:14px">
     <div>
-      <div class="h-display rise" style="font-size:28px">试穿记录</div>
+      <div id="historyTitle" class="h-display rise" style="font-size:28px">试穿记录</div>
       <div class="section-note rise" id="countNote" style="margin-top:6px"></div>
     </div>
     <span class="grow"></span>
     <button class="edit-pill rise" id="btnEdit">编辑</button>
   </div>
 
-  <div id="taskList" style="padding:0 var(--pad)"></div>
+  <div class="seg" style="margin:12px var(--pad)"><button id="showPhotos">试穿照片</button><button id="showTasks">AI 任务</button></div>
+  <section id="taskPanel" hidden><div class="task-actions"><a href="membership.html#usage">次数明细 ›</a><button class="btn btn-ghost" id="refreshTasks">刷新</button></div><div id="taskList"></div><button id="earlierTasks" class="btn btn-ghost" hidden>更早的任务</button></section>
   <div class="hist-grid rise d1" id="grid"></div>
 
   <div class="del-bar">
@@ -121,7 +122,7 @@
 
 
 
-<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/ai.js","js/pages/history.js"]</script>
+<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/ai.js","js/pages/history.js","js/tasks.js"]</script>
 <script src="js/bootstrap.js" defer></script>
 </body>
 </html>

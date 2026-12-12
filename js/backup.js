@@ -19,16 +19,17 @@ const Backup=window.Backup={
    if(native)await native.finish({session,seq});else if(writer)await writer.close();else {const u=URL.createObjectURL(new Blob(parts,{type:'application/x-ndjson'})),a=document.createElement('a');a.href=u;a.download='yixianzhi-backup.yxz';a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);}
   }catch(e){if(native)await native.cancel({session}).catch(()=>{});if(writer)await writer.abort().catch(()=>{});throw e;}
  },
- validate(state){if(!state||typeof state!=='object'||Array.isArray(state))throw Error('备份状态无效');const clean={};for(const k of CloudSync.keys)if(state[k]!==undefined)clean[k]=state[k];clean.dataVersion=3;
+ validate(state){if(!state||typeof state!=='object'||Array.isArray(state))throw Error('备份状态无效');const clean={};for(const k of CloudSync.keys)if(state[k]!==undefined)clean[k]=state[k];clean.dataVersion=4;
   for(const k of ['profile','account'])if(clean[k]!==undefined&&(!clean[k]||typeof clean[k]!=='object'||Array.isArray(clean[k])))throw Error('备份档案无效');
   clean.account={nick:clean.account?.nick||'',avatar:clean.account?.avatar||''};if(typeof clean.account.nick!=='string'||clean.account.nick.length>100)throw Error('昵称格式无效');
   for(const[k,v]of Object.entries(clean.profile||{})){if(['pref','styles','colorTypes'].includes(k)){if(!Array.isArray(v)||v.length>30||v.some(x=>typeof x!=='string'||x.length>100))throw Error('偏好格式无效');}else if(typeof v!=='string'||v.length>200)throw Error('档案格式无效');}
   const id=v=>typeof v==='string'&&/^[\w-]{1,120}$/.test(v);
   for(const k of [...Entities.lists,...Entities.members]){clean[k]||=[];if(!Array.isArray(clean[k])||clean[k].length>(k==='processedSegmentTargets'?10000:1000))throw Error('备份列表超限');const ids=clean[k].map(v=>Entities.lists.includes(k)?v?.id:v);if(ids.some(v=>!id(v))||new Set(ids).size!==ids.length)throw Error('备份记录编号无效');}
   for(const i of clean.customItems)WardrobeModel.validate(i);clean.customItems=clean.customItems.map(WardrobeModel.normalize);
+  for(const o of clean.customOutfits)if(o.layout!==undefined)o.layout=WardrobeModel.layout(o.layout,o.items);
   for(const o of clean.customOutfits)if(o.context!==undefined)o.context=WardrobeModel.context(o.context);
-  for(const o of clean.customOutfits)if(typeof o.name!=='string'||o.name.length>80||!Array.isArray(o.items)||!o.items.length||o.items.length>4||o.items.some(v=>!id(v))||new Set(o.items).size!==o.items.length)throw Error('搭配格式无效');
-  for(const h of clean.history)if(h.items!==undefined&&(!Array.isArray(h.items)||h.items.length>4||h.items.some(v=>!id(v))))throw Error('试穿记录无效');
+  for(const o of clean.customOutfits)if(typeof o.name!=='string'||o.name.length>80||!Array.isArray(o.items)||!o.items.length||o.items.length>7||o.items.some(v=>!id(v))||new Set(o.items).size!==o.items.length)throw Error('搭配格式无效');
+  for(const h of clean.history)if(h.items!==undefined&&(!Array.isArray(h.items)||h.items.length>7||h.items.some(v=>!id(v))))throw Error('试穿记录无效');
   for(const i of [...clean.customItems,...clean.customOutfits,...clean.models,...clean.history]){for(const k of ['name','cat','scene','ph','source','kind','modelId','outfitId','gender'])if(i[k]!==undefined&&i[k]!==null&&typeof i[k]!=='string')throw Error('记录字段类型无效');for(const k of ['createdAt','updatedAt','time'])if(i[k]!==undefined&&(!Number.isFinite(i[k])||i[k]<0))throw Error('记录时间无效');}
   for(const k of ['onboarded','privacyOk','historySeeded'])if(clean[k]!==undefined&&typeof clean[k]!=='boolean')throw Error('备份设置无效');
   if(clean.curModel!==undefined&&!id(clean.curModel))throw Error('模特编号无效');
