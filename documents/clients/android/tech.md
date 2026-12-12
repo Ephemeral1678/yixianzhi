@@ -1,14 +1,14 @@
 # Android 技术方案
 
-更新：2026-11-22。当前实现路径依据本仓库源码；未做本版本真机验收。
+更新：2026-12-12。当前实现路径依据本仓库源码；未做本版本真机验收。
 
 ## 容器与构建
 
-包名 `com.yixianzhi.app`，显示名“衣先知”，开发版本 `1.5.1` / versionCode `9`。最低 API 24，编译/目标 API 36，构建工具 36.0.0，Java 21。
+包名 `com.yixianzhi.app`，显示名“衣先知”，开发版本 `1.6.0` / versionCode `10`。最低 API 24，编译/目标 API 36，构建工具 36.0.0，Java 21。
 
-`npm run build:web` 根据白名单生成 `www/`；`cap sync android` 将它同步到 Android 工程。APK 内本地 origin 为 `https://localhost`，远程后端地址单独配置，页面不是从服务器远程加载。
+`npm run build:web` 根据白名单生成 `www/`；`cap sync android` 将它同步到 Android 工程。APK 内本地 origin 为 `https://localhost`，远程后端地址在正式版构建时固定，调试版可手动配置，页面不是从服务器远程加载。
 
-[MainActivity.java](../../../android/app/src/main/java/com/yixianzhi/app/MainActivity.java) 注册 `Backup` 插件。Debug 允许混合内容；Release 在 WebView 禁止混合内容，主 manifest 禁止明文流量。正式环境用 HTTPS，不能通过关闭校验来处理证书问题。
+[MainActivity.java](../../../android/app/src/main/java/com/yixianzhi/app/MainActivity.java) 注册 `Backup` 和 `Payment` 插件。Debug 允许混合内容；Release 在 WebView 禁止混合内容，主 manifest 禁止明文流量。正式环境用 HTTPS，不能通过关闭校验来处理证书问题。
 
 ## 本机状态与生命周期
 
@@ -35,3 +35,7 @@
 当前脚本产出 debug APK；版本、包名、签名及资源一致性由 `verify-apk.ps1` 校验。正式包需要单独配置签名和 release 构建流程；私钥不得提交。
 
 具体命令见 [部署指南](../../core/deployment.md)，验证边界见 [测试指南](../../core/testing-guide.md)。
+
+## 1.6.0 变更
+
+PaymentPlugin 对接微信与支付宝 Android SDK。微信的 WXPayEntryActivity 处理回跳，前台恢复时走云端查单。SDK 返回不直接授予权益。正式 APK 使用构建时提供的 APP_API_ORIGIN，配置缺失或使用 HTTP 时构建失败。调试配置只作用于开发包。

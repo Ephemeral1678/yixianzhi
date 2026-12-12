@@ -1,6 +1,6 @@
 # 数据库与数据字典
 
-更新：2026-11-22。SQLite user_version=4；同步 syncVersion=2；业务 dataVersion=3。三个版本独立。来源：[database.js](../../server/database.js)。
+更新：2026-12-12。SQLite user_version=5；同步 syncVersion=2；业务 dataVersion=3。三个版本独立。来源：[database.js](../../server/database.js)。
 
 ## 存储布局
 
@@ -78,3 +78,18 @@ processing={source,operationId,version} 关联原图、任务与处理版本，�
 业务快照升到3，syncVersion 仍为2，SQLite user_version 仍为4。新版同步请求必须包含 clientDataVersion:3，旧客户端返回426，防止丢字段及 wishlist 回退为 owned。已有旧快照只在未迁移期间支持旧路由；迁移后旧路由拒绝写入。部署时先备份并要求客户端同步升级。
 
 日期按本地日历保存字符串，温度为用户手动设置的°C数字或 null。原图、派生图、处理来源都纳入归属检查、备份和回收；衣物存在期间保留原图，删除及注销仍按留存规则清理。
+
+## SQLite 5 的会员账目
+
+迁移在 [billing.sql](../../server/billing.sql) 中，与业务实体同步分开。所有价格为整数分，时间为 Unix 毫秒。下列表由服务端独占写入，不通过 App 的实体同步或 .yxz 导入修改。
+
+| 表 | 主键及约束 | 用途 |
+|---|---|---|
+| orders | id，唯一 owner + generation + request_id，唯一 channel + trade_id | 套餐快照、金额、下单与支付时间、状态及查单时间 |
+| subscriptions | order_id 外键且唯一 | owner、generation、起止时间与可用次数，区间左闭右开 |
+| credit_usage | operation_id + cycle | 每次计费操作独立记录用户代次、试用日或订单周期、held / used / released |
+| payment_receipts | order_id + trade_id | 去重回调与查单收据 |
+| billing_events | 自增 id | 验签拒绝、补发、发放和账单导入的审计记录 |
+| reconciliation | order_id | 最近差异原因、时间和处置状态 |
+
+注销时删除计次明细，订单与订阅改用随机删除标识，旧支付流水不再关联重注册账号。服务端快照含账务数据，恢复后应核对备份之后的流水。

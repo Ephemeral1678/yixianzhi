@@ -10,3 +10,10 @@ server/.env
 server/data
 **/*.apk
 **/*.jks
+
+**/.env*
+**/*.pem
+**/*.p12
+**/*.key
+**/*.sqlite*
+backups

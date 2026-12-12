@@ -9,7 +9,7 @@ const path = require("path");
   try {
     const txt = fs.readFileSync(path.join(__dirname, "..", ".env"), "utf8");
     txt.split("\n").forEach((line) => {
-      const m = line.match(/^([A-Z_]+)=(.*)$/);
+      const m = line.match(/^([A-Z_0-9]+)=(.*)$/);
       if (m && !process.env[m[1]]) process.env[m[1]] = m[2].trim();
     });
   } catch { /* 没有 .env 时静默，走占位实现 */ }

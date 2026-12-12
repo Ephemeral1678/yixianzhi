@@ -1,9 +1,9 @@
 /* Shared transport. Never send credentials to an arbitrary resource URL. */
 const AppAPI = {
   native: !!(window.Capacitor && window.Capacitor.isNativePlatform()),
-  config() { try { return JSON.parse(localStorage.getItem('yxz-connection') || '{}'); } catch { return {}; } },
+  config() { if(window.APP_BUILD?.debug===false)return {base:window.APP_BUILD.apiOrigin||location.origin,mode:'remote'}; try { return JSON.parse(localStorage.getItem('yxz-connection') || '{}'); } catch { return {}; } },
   get base() { return this.config().base || ''; },
-  get demo() { return this.config().mode === 'demo' || (!this.base && (this.native || location.protocol === 'file:')); },
+  get demo() { if(window.APP_BUILD?.debug===false)return false; return this.config().mode === 'demo' || (!this.base && (this.native || location.protocol === 'file:')); },
   get scope() { return this.demo ? 'demo' : (this.base || location.origin); },
   validateBase(value) {
     const u = new URL(value);

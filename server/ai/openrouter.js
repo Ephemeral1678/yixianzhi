@@ -41,7 +41,7 @@ async function chat(model, messages, { timeoutMs = 60000 } = {}) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const resp = await providerFetch('openrouter', API, {
-      method: "POST",
+      method: "POST", redirect: "error",
       headers: headers(),
       body: JSON.stringify({ model, messages, max_tokens:2048 }),
       signal: ctrl.signal,
@@ -62,7 +62,7 @@ async function generateImage(model, prompt, refImageDataUrl, { timeoutMs = 12000
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const resp = await providerFetch('openrouter', API, {
-      method: "POST",
+      method: "POST", redirect: "error",
       headers: headers(),
       body: JSON.stringify({
         model,
@@ -90,7 +90,7 @@ async function generateImageFromText(model, prompt, { timeoutMs = 120000 } = {})
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const resp = await providerFetch('openrouter', API, {
-      method: "POST",
+      method: "POST", redirect: "error",
       headers: headers(),
       body: JSON.stringify({
         model,
@@ -118,7 +118,7 @@ async function generateImageFromImages(model, prompt, imageDataUrls, { timeoutMs
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const resp = await providerFetch('openrouter', API, {
-      method: "POST",
+      method: "POST", redirect: "error",
       headers: headers(),
       body: JSON.stringify({
         model,

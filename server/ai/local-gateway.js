@@ -1,7 +1,16 @@
 /* Fixed deployment-side adapter. No endpoint or model comes from the client. */
 const sharp=require('sharp'),control=require('../ai-control'),{decodeImage}=require('../state');
 const VERSION=1,kinds=['INSPECT','CUTOUT','TRYON'];
+function adapterVersion(){
+ if(process.env.AI_IMAGE_PROVIDER==='openrouter')return 'openrouter-v1:'+process.env.OPENROUTER_INSPECT_MODEL+':'+process.env.OPENROUTER_TRYON_MODEL;
+ return process.env.LOCAL_AI_VERSION||'unconfigured';
+}
 function settings(){
+ if(process.env.AI_IMAGE_PROVIDER==='openrouter'){
+  if(!require('./config').OPENROUTER_API_KEY||!process.env.OPENROUTER_INSPECT_MODEL||!process.env.OPENROUTER_TRYON_MODEL)throw control.fail('试穿服务暂不可用',503,'AI_UNAVAILABLE');
+  return {cloud:true,version:adapterVersion(),kinds:['INSPECT','TRYON']};
+ }
+ if(process.env.AI_IMAGE_PROVIDER && process.env.AI_IMAGE_PROVIDER!=='local')throw control.fail('试穿服务暂不可用',503,'AI_UNAVAILABLE');
  const endpoint=process.env.LOCAL_AI_URL||'',version=process.env.LOCAL_AI_VERSION||'';
  if(!endpoint||!version||version.length>100)throw control.fail('本地 AI 服务尚未配置',503,'AI_UNAVAILABLE');
  let url;try{url=new URL(endpoint);}catch{throw control.fail('本地 AI 地址配置无效',503);}
@@ -10,8 +19,8 @@ function settings(){
  return {url:url.href,version,timeout,kinds:(process.env.LOCAL_AI_CAPABILITIES||'').split(',').map(s=>s.trim())};
 }
 function ready(kind){const s=settings();if(!control.integer('QUOTA_'+kind+'_PER_DAY',kind==='INSPECT'?30:20)||!control.integer('QUOTA_INSPECT_PER_DAY',30))throw control.fail('此图片处理能力已关闭',503,'AI_UNAVAILABLE');if(!s.kinds.includes(kind)||kind!=='INSPECT'&&!s.kinds.includes('INSPECT'))throw control.fail('所需图片检查或处理能力尚未配置',503,'AI_UNAVAILABLE');
- for(const k of ['AI_GLOBAL_DAILY_MICRO_USD','AI_USER_DAILY_MICRO_USD','AI_MAX_LOCAL_MICRO_USD'])if(!control.integer(k))throw control.fail('AI 调用预算尚未配置或已关闭',503,'BUDGET_DISABLED');return s;}
-function capabilities(){return Object.fromEntries(kinds.map(kind=>{try{ready(kind);return [kind,{available:true,connectionVerified:false}];}catch(e){return [kind,{available:false,reason:e.message,code:e.code||'AI_UNAVAILABLE',connectionVerified:false}];}}));}
+ for(const k of ['AI_GLOBAL_DAILY_MICRO_USD','AI_USER_DAILY_MICRO_USD',s.cloud?'AI_MAX_OPENROUTER_MICRO_USD':'AI_MAX_LOCAL_MICRO_USD'])if(!control.integer(k))throw control.fail('AI 调用预算尚未配置或已关闭',503,'BUDGET_DISABLED');return s;}
+function capabilities(){return Object.fromEntries(kinds.map(kind=>{try{ready(kind);return [kind,{available:true,connectionVerified:false}];}catch(e){return [kind,{available:false,reason:kind==='TRYON'?'试穿服务暂不可用':e.message,code:e.code||'AI_UNAVAILABLE',connectionVerified:false}];}}));}
 let decoding=0;const waiting=[];
 async function inspectImage(image,options={}){if(decoding>=2)await new Promise(resolve=>waiting.push(resolve));else decoding++;
  try{return await decode(image,options);}finally{const next=waiting.shift();if(next)next();else decoding--;}}
@@ -24,6 +33,11 @@ async function run(kind,input,operationId){
  const s=ready(kind);if(input.adapterVersion!==s.version)throw control.fail('服务版本已变化，请重新提交',409,'ADAPTER_CHANGED');
  const pictures=kind==='TRYON'?[input.modelImage,...input.items.map(i=>i.image)]:[input.image];
  const sizes=[];for(const picture of pictures)sizes.push(await inspectImage(picture));
+ if(s.cloud){
+  const result=await require('./tryon')(kind,input);
+  if(kind==='TRYON'){try{await inspectImage(result.image);}catch{throw control.fail('试穿服务暂不可用',503,'INVALID_ADAPTER_RESPONSE');}}
+  return result;
+ }
  const response=await control.providerFetch('local',s.url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(s.timeout),headers:{'Content-Type':'application/json',...(process.env.LOCAL_AI_TOKEN?{Authorization:'Bearer '+process.env.LOCAL_AI_TOKEN}:{})},body:JSON.stringify({protocol:VERSION,kind,operationId,adapterVersion:s.version,model:'local-'+s.version,input})});
  if(!response.ok)throw control.fail('本地 AI 服务拒绝了本次处理',502,'ADAPTER_REJECTED');
  const r=await response.json();if(r.protocol!==VERSION||r.kind!==kind||r.operationId!==operationId||r.adapterVersion!==s.version||r.mock||r.fallback)throw control.fail('AI 响应与任务不匹配',502,'INVALID_ADAPTER_RESPONSE');
@@ -36,4 +50,4 @@ async function run(kind,input,operationId){
  if(kind==='CUTOUT'&&(size.width!==sizes[0].width||size.height!==sizes[0].height))throw control.fail('去背景结果尺寸与原图不一致',502);
  return {image:r.image};
 }
-module.exports={run,ready,settings,capabilities,inspectImage};
+module.exports={version:adapterVersion,run,ready,settings,capabilities,inspectImage};

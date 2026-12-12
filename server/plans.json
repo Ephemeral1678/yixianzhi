@@ -1,0 +1,5 @@
+[
+  {"id":"basic","name":"基础版","priceFen":1500,"months":1,"credits":50},
+  {"id":"standard","name":"标准版","priceFen":2900,"months":1,"credits":120},
+  {"id":"premium","name":"高级版","priceFen":4900,"months":1,"credits":300}
+]

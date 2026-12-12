@@ -6,7 +6,7 @@ const text=(v,max=100)=>{if(typeof v!=='string'||v.length>max||/[<>]/.test(v))th
 function outfitContext(value){try{return require('../js/wardrobe-model').context(value);}catch(e){throw fail(e.message);}}
 function prepare(owner,kind,body){
  if(!['INSPECT','CUTOUT','TRYON','RECOMMEND','VALIDATE'].includes(kind))throw fail('不支持的 AI 功能');
- const adapterVersion=process.env.LOCAL_AI_VERSION||'unconfigured';
+ const adapterVersion=require('./ai/local-gateway').version();
  if(['INSPECT','CUTOUT'].includes(kind)){
   const image=picture(owner,body.image,false),purpose=kind==='CUTOUT'?'garment':text(body.purpose||'',30),target=text(body.target||'',30);
   if(!['person','garment'].includes(purpose)||purpose==='person'&&target!=='full_body'||purpose==='garment'&&!['上衣','下装','鞋子','连体裙'].includes(target))throw fail('照片检查用途无效');
@@ -33,14 +33,20 @@ function verifyInspection(owner,id,image,purpose,target,version){
  if(op.kind!=='INSPECT'||op.status!=='done'||!saved||outcome.mock||outcome.fallback||outcome.inspection!=='passed')throw fail('照片需要重新检查，未通过前不能生成',422,'INSPECTION_REQUIRED');
  const checked=JSON.parse(saved.data);if(checked.processingMode!=='real'||checked.image!==image||checked.purpose!==purpose||checked.target!==target||checked.adapterVersion!==version)throw fail('照片检查与本次图片或用途不匹配',422,'INSPECTION_REQUIRED');
 }
-function checkInputs(owner,kind,input){if(auth.demo)return;if(['INSPECT','CUTOUT','TRYON'].includes(kind)&&input.adapterVersion!==(process.env.LOCAL_AI_VERSION||'unconfigured'))throw fail('服务版本已变化，请重新提交',409);
+function checkInputs(owner,kind,input){if(auth.demo)return;if(['INSPECT','CUTOUT','TRYON'].includes(kind)&&input.adapterVersion!==(require('./ai/local-gateway').version()))throw fail('服务版本已变化，请重新提交',409);
  if(kind==='CUTOUT')verifyInspection(owner,input.inspectionId,input.image,'garment',input.target,input.adapterVersion);
  if(kind==='TRYON'){verifyInspection(owner,input.inspectionId,input.modelImage,'person','full_body',input.adapterVersion);for(const i of input.items)verifyInspection(owner,i.inspectionId,i.image,'garment',i.category,input.adapterVersion);}
 }
 function execute(owner,kind,input,id){return (async()=>{
  const real=media.inflate(owner,input);let result;
  if(auth.demo)result=kind==='INSPECT'?{inspection:'passed',reason:'演示检查',mock:true}:kind==='CUTOUT'?{image:real.image,mock:true}:kind==='TRYON'?{image:real.modelImage,mock:true}:kind==='VALIDATE'?{pass:true,mock:true}:{items:[...new Map(real.wardrobe.map(i=>[i.category,i.id])).values()].slice(0,4),reason:'演示搭配',mock:true};
- else if(['INSPECT','CUTOUT','TRYON'].includes(kind))result=await require('./ai/local-gateway').run(kind,real,id);
+ else if(['INSPECT','CUTOUT','TRYON'].includes(kind)){
+  try{result=await require('./ai/local-gateway').run(kind,real,id);}
+  catch(e){
+   if(kind==='TRYON'&&(!e.status||e.status>=500)&&!['BUDGET_DISABLED','ADAPTER_CHANGED'].includes(e.code))throw fail('试穿服务暂不可用',503,'AI_UNAVAILABLE');
+   throw e;
+  }
+ }
  else result=await require('./ai/'+({TRYON:'tryon',RECOMMEND:'recommend',VALIDATE:'validate'}[kind]))(real);control.assertCurrent();
  if(kind==='CUTOUT'){const image=picture(owner,result.image),value={image,itemId:input.itemId};return {value,commit:()=>Object.assign(value,sync.applyCutout(owner,input.itemId,input.image,image,id,input.adapterVersion))};}
  if(kind==='TRYON'){

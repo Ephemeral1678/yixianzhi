@@ -1,6 +1,7 @@
 /* A single process reserves every supplier attempt before sending it. */
 const crypto=require('node:crypto'),{AsyncLocalStorage}=require('node:async_hooks');
 const {db,transaction,ensureUser}=require('./database'),store=require('./store'),E=require('../js/entities');
+const billing=require('./billing');
 const context=new AsyncLocalStorage(),hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const fail=(message,status=400,code)=>Object.assign(new Error(message),{status,code,control:true});
 const demo=()=>process.env.NODE_ENV!=='production'&&process.env.DEMO_MODE==='true';
@@ -31,12 +32,14 @@ function start(owner,kind,input,fn,{retry=false,renewExpired=false}={}){
   if(old&&(!retry||Date.now()-old.updated_at<10000))throw fail('上次任务未完成，重试可能再次消耗额度',409,'AI_RETRY_REQUIRED');
   const expired=old&&!db.prepare('SELECT 1 FROM operation_inputs WHERE id=? AND expires_at>?').get(old.id,Date.now());
   if(expired&&!renewExpired)throw fail('原输入已过期，请重新选择照片后提交',410);
+  const memberPeriod=billing.availablePeriod(owner,kind);
   if(db.prepare("SELECT count(*) n FROM ai_operations WHERE owner=? AND status IN ('queued','running')").get(owner).n>=3||db.prepare("SELECT count(*) n FROM ai_operations WHERE status IN ('queued','running')").get().n>=integer('AI_MAX_OPERATIONS',12))throw fail('已有任务正在处理，请稍后再试',429);
   if(!quota(owner,kind))throw fail('今日可用次数已用完',429,'QUOTA');
   store.incr('quota:'+kind+':'+owner+':'+day(),172800);
   const id=old?.id||crypto.randomUUID(),now=Date.now();
   db.prepare('INSERT INTO ai_operations VALUES(?,?,?,?,?,NULL,NULL,?,?,1) ON CONFLICT(id) DO UPDATE SET status=excluded.status,result=NULL,error=NULL,updated_at=excluded.updated_at,cycle=ai_operations.cycle+1').run(id,owner,kind,digest,'queued',now,now);
   if(!old||expired)db.prepare('INSERT OR REPLACE INTO operation_inputs VALUES(?,?,?)').run(id,JSON.stringify(clean),now+7*86400000);
+  billing.reserve(owner,generation,id,(old?.cycle||0)+1,memberPeriod);
   created=true;return owned(owner,id);
  });
  if(created)setImmediate(()=>context.run({owner,id:row.id,cycle:row.cycle,generation},async()=>{
@@ -44,8 +47,8 @@ function start(owner,kind,input,fn,{retry=false,renewExpired=false}={}){
    assertCurrent();db.prepare("UPDATE ai_operations SET status='running',updated_at=? WHERE id=? AND cycle=?").run(Date.now(),row.id,row.cycle);
    const result=await fn(row.id);assertCurrent();
    // Consent gates sending, not reading or retaining an already produced result.
-   transaction(()=>{assertCurrent();if(typeof result?.commit==='function')result.commit();const value=typeof result?.commit==='function'?result.value:result;db.prepare("UPDATE ai_operations SET status='done',result=?,updated_at=? WHERE id=? AND cycle=?").run(JSON.stringify(value),Date.now(),row.id,row.cycle);});
-  }catch(e){try{assertCurrent();db.prepare('UPDATE ai_operations SET status=?,error=?,updated_at=? WHERE id=? AND cycle=?').run(e.control||e.status?'failed':'unknown',e.control||e.status?e.message:'处理结果未确认，重试可能再次消耗额度',Date.now(),row.id,row.cycle);}catch{/* Revoked generation must never recreate rows. */}}
+   transaction(()=>{assertCurrent();if(typeof result?.commit==='function')result.commit();const value=typeof result?.commit==='function'?result.value:result;billing.settle(row.id,row.cycle,!value?.fallback&&!value?.mock);db.prepare("UPDATE ai_operations SET status='done',result=?,updated_at=? WHERE id=? AND cycle=?").run(JSON.stringify(value),Date.now(),row.id,row.cycle);});
+  }catch(e){try{transaction(()=>{assertCurrent();billing.settle(row.id,row.cycle,false);db.prepare('UPDATE ai_operations SET status=?,error=?,updated_at=? WHERE id=? AND cycle=?').run(e.control||e.status?'failed':'unknown',e.control||e.status?e.message:'处理结果未确认，重试可能再次消耗额度',Date.now(),row.id,row.cycle);});}catch{/* Revoked generation must never recreate rows. */}}
  }));return output(row);
 }
 async function boundedResponse(response,max=8*1024*1024){if(Number(response.headers.get('content-length'))>max)throw fail('供应商响应过大',502);const reader=response.body?.getReader(),parts=[];let size=0;if(reader)try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max)throw fail('供应商响应过大',502);parts.push(Buffer.from(value));}}finally{await reader.cancel().catch(()=>{});}return new Response(Buffer.concat(parts),{status:response.status,headers:response.headers});}
@@ -72,7 +75,7 @@ async function providerFetch(provider,url,options){
   const signal=options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(150000)]):AbortSignal.timeout(150000);
   const response=await boundedResponse(await fetch(url,{...options,signal}));
   const data=await response.clone().json();usage=JSON.stringify({id:data.id||data.request_id||null,tokens:data.usage?.total_tokens||null,cost:data.usage?.cost??null});status=response.ok?'returned':'rejected';return response;
- }finally{db.prepare('UPDATE ai_usage SET status=?,usage=?,finished_at=? WHERE id=?').run(status,usage,Date.now(),attempt);}
+ }catch(e){console.warn('ai_request_error',provider,attempt,e.name==='TimeoutError'||e.name==='AbortError'?'timeout':'request_failed');throw e;}finally{if(process.env.NODE_ENV==='production')console.info('ai_attempt',attempt,provider,status,maximum);db.prepare('UPDATE ai_usage SET status=?,usage=?,finished_at=? WHERE id=?').run(status,usage,Date.now(),attempt);}
 }
-db.exec("UPDATE ai_operations SET status='unknown',error='服务重启中断，重试可能再次消耗额度' WHERE status IN ('queued','running'); UPDATE ai_usage SET status='unknown' WHERE status='reserved';");
+db.exec("UPDATE credit_usage SET status='released' WHERE status='held'; UPDATE ai_operations SET status='unknown',error='服务重启中断，重试可能再次消耗额度' WHERE status IN ('queued','running'); UPDATE ai_usage SET status='unknown' WHERE status='reserved';");
 module.exports={start,find,owned,output,providerFetch,boundedResponse,assertCurrent,consent,setConsent,requireConsent,integer,quota,context,fail};

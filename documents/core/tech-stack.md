@@ -12,10 +12,10 @@
 | 数据 | Node 内置 SQLite，WAL | 事务和版本检查；不是多实例数据库 |
 | 图片 | 私有文件目录、sharp 0.35.5 解码校验 | SQLite 保存归属、哈希、路径和大小 |
 | 本机 | IndexedDB 快照与 Blob | 按服务地址和账号隔离；图片按哈希缓存 |
-| AI | 本地 INSPECT/CUTOUT/TRYON adapter；OpenRouter 推荐、旧 DashScope 兼容 | 密钥仅在服务器；操作、授权与逐次预算网关已接入 |
+| AI | 本地 INSPECT/CUTOUT/TRYON 或云端 INSPECT/TRYON；OpenRouter 推荐、旧 DashScope 兼容 | 密钥仅在服务器；操作、授权与逐次预算网关已接入 |
 | 验证 | node:test、Playwright、APK 校验脚本 | 使用临时数据与模型替身 |
 
-准确依赖版本以 [package.json](../../package.json) 和锁文件为准。模型名集中在 [config.js](../../server/ai/config.js)，这里只记录配置位置，不承诺第三方模型持续可用或固定价格。
+准确依赖版本以 [package.json](../../package.json) 和锁文件为准。云端试穿与照片检查模型由部署环境提供，推荐和旧任务模型集中在 [config.js](../../server/ai/config.js)，这里只记录配置位置，不承诺第三方模型持续可用或固定价格。
 
 ## 当前数据链路
 
@@ -60,4 +60,6 @@ flowchart LR
 
 当前已接入逐实体同步、独立图片上传和 Blob 缓存。变更日志保存标识，分页读取完整最新实体及其版本；并发新版本在下一轮允许重复拉取，客户端按版本去重。详见 [M4](../modules/m4-sync.md) 和 [数据库契约](../contracts/database.md)。
 
-`www/` 是生成目录，服务端只公开该目录。SQLite、密钥、参考仓库、文档和测试均不得进入 APK 的网页资源包。
+`www/` 是生成目录，产品静态目录只公开该目录，运营页仅经 /ops 路由提供，查询与操作须验证管理员令牌。SQLite、密钥、参考仓库、文档和测试均不得进入 APK 的网页资源包。
+
+生产部署使用 Caddy、独立快照容器、单进程应用和 SQLite v5。微信及支付宝客户端通过 Capacitor PaymentPlugin 接入。服务端结算详见 [M5](../modules/m5-billing.md)。

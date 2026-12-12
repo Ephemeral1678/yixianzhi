@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>衣先知 · 订单运营</title>
+<style>
+*{box-sizing:border-box}body{max-width:1340px;margin:36px auto;padding:0 22px;font:15px/1.65 system-ui;color:#191919}
+section{margin:26px 0;padding:20px;border:1px solid #ddd;border-radius:16px;overflow:auto}
+h1,h2{margin:0 0 16px}h2{font-size:18px}input,button,select{border:1px solid #ccc;background:white;border-radius:9px;padding:10px;font:inherit}
+button{cursor:pointer;background:#fff958;border:0;font-weight:600}button:disabled{opacity:.45}
+form{display:flex;align-items:end;flex-wrap:wrap;gap:10px}label{display:grid;font-size:13px;color:#555}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;margin-top:22px}
+th,td{border-bottom:1px solid #eee;padding:10px;text-align:left}td button{margin-right:8px}td button:first-child{background:#eee}
+output{display:block;color:#94431b;min-height:28px;margin-top:12px}
+</style></head><body>
+<h1>衣先知 · 订单运营</h1>
+<label>管理员令牌<input type="password" id="secret" autocomplete="off" placeholder="仅在此页面使用"></label>
+<output role="status" id="result"></output>
+<section><h2>订单查询</h2><form id="search">
+<label>订单号<input name="id"></label><label>账号邮箱<input name="owner" type="email"></label>
+<label>状态<select name="status"><option value="">全部</option><option value="pending">待支付</option><option value="paid">已支付</option><option value="closed">已关闭</option></select></label>
+<label>支付日期从<input type="date" name="from"></label><label>到<input type="date" name="to"></label>
+<button>查询</button></form>
+<table><thead><tr><th>订单号</th><th>账号</th><th>套餐</th><th>金额</th><th>状态</th><th>支付时间（北京）</th><th>支付流水</th><th>操作</th></tr></thead><tbody id="list"></tbody></table>
+<p>最多显示 500 笔。查单与补发均需支付渠道确认，已发放的权益不会重复发放。</p></section>
+<section><h2>日账单核对</h2>
+<p>从商户平台导出当日已支付明细，整理为 UTF-8 CSV，表头为 id,tradeId,priceFen，分别对应订单号、支付流水号、金额（分）。仅标记差异，文件不能发放权益。</p>
+<form id="statement"><label>支付日期<input name="date" type="date" required></label>
+<label>渠道<select name="channel"><option value="wechat">微信支付</option><option value="alipay">支付宝</option></select></label>
+<input id="bill" type="file" accept=".csv" required><button>核对账单</button></form>
+<h2 style="margin-top:24px">未解决差异</h2><div id="issues"></div></section>
+<script>
+const node=id=>document.getElementById(id);
+const say=t=>node('result').textContent=t;
+async function request(path,body){
+  const response=await fetch('/api/ops/'+path,{method:body?'POST':'GET',credentials:'omit',redirect:'error',
+    headers:{Authorization:'Bearer '+node('secret').value,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(response.status===403)throw Error('请核对管理员令牌');
+  const data=await response.json();if(!response.ok)throw Error(data.error);return data;
+}
+function run(action){return async e=>{
+  e.preventDefault();const btn=e.currentTarget;btn.disabled=true;
+  try{say('正在查询…');await action();}catch(error){say(error.message);}finally{btn.disabled=false;}
+};}
+async function load(){
+ const data=await request('orders?'+new URLSearchParams(new FormData(node('search'))));
+ node('list').replaceChildren();node('issues').replaceChildren();
+ for(const o of data.orders){
+   const row=node('list').insertRow();
+   for(const cell of [o.id,o.owner,o.plan.name,'¥'+(o.priceFen/100).toFixed(2),{paid:'已支付',pending:'待支付',closed:'已关闭'}[o.status],o.paidAt?new Date(o.paidAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'—',o.tradeId||'—'])row.insertCell().textContent=cell;
+   const controls=row.insertCell();
+   for(const [action,title] of [['check','渠道查单'],['reissue','手动补发权益']]){
+     const button=document.createElement('button');button.textContent=title;controls.append(button);
+     button.onclick=run(async()=>{
+       if(action==='reissue'&&!confirm('核验并补发订单 '+o.id+' 的权益？')){say('已取消');return;}
+       const result=await request('orders/'+encodeURIComponent(o.id)+'/'+action,{});
+       await load();say(result.status==='paid'?'已核实付款与权益':'未确认付款，未补发');
+     });
+   }
+ }
+ for(const issue of data.issues){
+   const p=document.createElement('p');p.textContent=issue.order_id+' · '+issue.reason;node('issues').append(p);
+ }
+ say('查询到 '+data.orders.length+' 笔订单，'+data.issues.length+' 项差异待处理');
+}
+node('search').onsubmit=run(load);
+node('statement').onsubmit=run(async()=>{
+ const file=node('bill').files[0];if(file.size>2000000)throw Error('账单文件超过 2 MB');
+ const lines=(await file.text()).trim().split(/\r?\n/);
+ if(lines.shift()!=='id,tradeId,priceFen')throw Error('账单表头不符');
+ const rows=lines.map(line=>{
+   if(!/^[a-f0-9]{32},[\w-]{1,100},[0-9]+$/.test(line))throw Error('账单格式错误');
+   const [id,tradeId,value]=line.split(',');return {id,tradeId,priceFen:Number(value)};
+ });
+ await request('reconcile',{...Object.fromEntries(new FormData(node('statement'))),rows});
+ await load();
+});
+</script></body></html>

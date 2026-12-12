@@ -56,6 +56,7 @@ function requireGeneration(email,value){if(generation(email)!==value)throw fail(
 function revoke(token){db.prepare('DELETE FROM sessions WHERE hash=?').run(tokenHash(token));}
 function confirmDeletion(email,code){if(store.incr('delete:tries:'+email,600)>8)throw fail('尝试过多，请稍后再试',429);store.transaction(()=>{const otp=store.get('otp-delete:'+email);if(!/^\d{6}$/.test(String(code))||!otp||otp.hash!==digest(email,String(code)))throw fail('注销验证码不正确或已过期',400);store.del('otp-delete:'+email,'delete:tries:'+email);});}
 function remove(email){db.prepare('UPDATE accounts SET active=0 WHERE email=?').run(email);return transaction(()=>{
+ require('./billing').remove(email);
  db.prepare('DELETE FROM sessions WHERE email=?').run(email);
  // Keep aggregate spend under an unlinkable random owner, so deletion cannot refund the global budget.
  db.prepare('UPDATE ai_usage SET owner=? WHERE owner=?').run('deleted:'+crypto.randomUUID(),email);

@@ -6,7 +6,7 @@ function escapeHTML(value) { return String(value ?? '').replace(/[&<>"']/g, c =>
 function safePh(value) { return /^[a-z]+$/.test(value || '') ? value : 'tee'; }
 
 /* 任意页面 URL 带 ?reset=1 → 清空演示数据回到全新状态 */
-if (new URLSearchParams(location.search).get("reset") === "1") {
+if (window.APP_BUILD?.debug && AppAPI.demo && new URLSearchParams(location.search).get("reset") === "1") {
   localStorage.removeItem("aiwd-state");
   AppNav.replace("login.html");
 }

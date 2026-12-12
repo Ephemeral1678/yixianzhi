@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>
+    <queries><package android:name="com.tencent.mm"/><package android:name="com.eg.android.AlipayGphone"/><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>
 
     <application
         android:allowBackup="false"
@@ -25,6 +25,8 @@
             </intent-filter>
 
         </activity>
+
+        <activity android:name=".wxapi.WXPayEntryActivity" android:exported="true" android:launchMode="singleTop" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

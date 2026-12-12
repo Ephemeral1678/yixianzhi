@@ -1,6 +1,6 @@
 # 本地 AI 接入契约
 
-更新：2026-11-22；应用 1.5.0；adapter protocol=1。接口和替身验证已实现，真实模型尚未接入。实现位于 server/ai/local-gateway.js 和 server/ai-service.js。
+更新：2026-11-22；应用 1.6.0；adapter protocol=1。接口和替身验证已实现，此文描述 AI_IMAGE_PROVIDER=local 的自建服务契约。另有 [云端图片适配器](../core/deployment.md)，两者均待真实服务联调。实现位于 server/ai/local-gateway.js 和 server/ai-service.js。
 
 ## 部署边界
 

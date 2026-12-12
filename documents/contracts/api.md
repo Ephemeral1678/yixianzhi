@@ -1,6 +1,6 @@
 # HTTP 接口契约
 
-更新：2026-11-22。实现来源：[路由](../../server/server.js)、[认证](../../server/auth.js)。
+更新：2026-12-12。实现来源：[路由](../../server/server.js)、[认证](../../server/auth.js)。
 
 ## 通用约定
 
@@ -61,3 +61,22 @@ INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [
 试穿 done 返回 image 引用、record 与 mock；推荐返回 items/reason；INSPECT 返回 inspection/reason/suggestions；CUTOUT 返回 image/itemId/applied/reason?；旧 VALIDATE 返回 pass 等。SPLIT 由 segment/start 创建，目标 state 为 pending/running/done/fail，稳定衣物 ID 为 c_<jobId>_<index>。父任务 done 不表示所有目标都成功，客户端展示逐件失败。
 
 旧 /api/segment、detect、segment-one、validate-photo、recommend、tryon 已封闭供应商路径，配置满足时返回 426，缺配置时可返回 503。不能绕过任务、授权和预算。
+
+## 会员与订单
+
+用户接口使用登录 Bearer 令牌。时间为 Unix 毫秒，金额为整数分。错误 429 MEMBERSHIP_LIMIT 表示本月次数已用完。客户端不能提交支付成功状态或自行发放次数。
+
+| 方法与路径 | 输入与响应 |
+|---|---|
+| GET /api/membership | account、plans、channels。account 含 type、plan、remaining、limit、held、startsAt、endsAt、renewals |
+| GET /api/orders | 本账号当前代次的 orders、account、channels |
+| POST /api/orders | planId、priceFen、channel（wechat 或 alipay）、requestId。返回订单快照，同一请求号和参数返回同一订单 |
+| POST /api/orders/:id/pay | 仅待支付可用。返回当前渠道 SDK 调用参数，客户端不能据此确认已付 |
+| POST /api/orders/:id/check | 服务端主动核验，返回 order、account。未付订单在 2.5 秒内重复查单读当前状态 |
+| POST /api/payments/wechat | 原始 JSON 通知及 Wechatpay 签名头。验签、解密、核对商户和金额，成功返回 204 |
+| POST /api/payments/alipay | URL 编码表单，验 RSA2 签名和商户。成功响应 success |
+| GET /api/ops/orders | 管理员令牌，筛选 id、owner、status、from、to。返回 orders 和未解决的 issues |
+| POST /api/ops/orders/:id/check 或 reissue | 管理员触发验签查单并按真实付款结果修复权益 |
+| POST /api/ops/reconcile | 管理员提交 date、channel、rows 数组，各行含 id、tradeId、priceFen。仅核对账单 |
+
+回调无需用户令牌，限制 64 KiB，失败记录拒绝事件。管理接口只接受独立 ADMIN_TOKEN，长度至少 24。运营页面入口为 /ops。

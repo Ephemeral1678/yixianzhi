@@ -1,8 +1,27 @@
 # 最近验证记录
 
+## 1.6.0 第三轮 · 2026-12-12
+
+分支 feature/iteration-3-cloud-ai，基线 dea0082。检查在本机使用临时 SQLite、临时 RSA 密钥、合成支付通知、任务替身和桌面 Chromium。未使用用户数据，真实模型、发信、扣款均为 0 次。
+
+| 检查 | 结果 |
+|---|---|
+| npm test 对应的 node --test tests/*.test.cjs | 54/54。含试用与跨日、并发占用、失败与降级退回、缓存、到期和续费、微信 AES-GCM 和 RSA 验签、支付宝 RSA2、异常账单、查单补发、注销隔离、云端模型请求替身与私有结果、WAL 快照和损坏文件拒绝恢复 |
+| test:membership | 通过。360×640 会员中心、取消后保留原单、继续支付、延迟查单、会员次数、规则页、试穿页与运营查询。支付 SDK 与查单使用替身 |
+| test:production | 通过。拒绝缺省、HTTP、带凭证的地址，正式网页同源，正式 App 资源固定 HTTPS 地址并忽略调试设置，保留同步和备份，生产缺发信配置返回 503 |
+| test:product / test:journeys | 通过。预设、日常与网购试搭、编辑保护、禁用态及页面浏览零自动调用 |
+| test:sync / test:release | 通过。多设备冲突与账号切换，33,419,598 字节图片导出 44,564,771 字节备份，691 个桥接块。截断导入保护和 13 张图片恢复通过 |
+| Compose 配置 | 使用示例域名、模板与 --no-env-resolution 静态校验通过。Docker Desktop 引擎未运行，未启动容器 |
+| Android 构建 | assembleDebug 通过。调试资源下运行 :app:preReleaseBuild 按预期拒绝发布。微信 SDK 编译出现 D8 stack map 警告，需真机核验 |
+| APK 校验 | 版本 1.6.0 / code 10，com.yixianzhi.app，最低 API 24、目标 36。v2 调试签名验证通过，340 个网页文件逐项哈希一致，私有路径命中 0 |
+
+文件 artifacts/yixianzhi-1.6.0-debug.apk，109,538,861 字节，SHA-256 为 ACD6FB82D7CF5FA0EB25A187BAD7DA673B59A1F070BF7A3E44050C9F756CEE8C。校验报告和两张浏览器截图在本机 artifacts 目录，不进 Git。
+
+**仍需外部验收**　公网 DNS、证书签发与 HTTP 跳转、Docker 数据卷重启和恢复、真实邮件、供应商模型、商户 App 与回调和日账单、Android 真机回跳与文件访问、正式签名、上架前隐私及素材检查。真实支付渠道和模型密钥默认留空。
+
 ## 1.5.1 文案更新 · 2026-11-22
 
-当前版本1.5.1 / Android code9。使用 humanizer 检查13个产品页面及动态提示；本次仅调整文字和版本标记，没有变更业务逻辑、数据结构或接口。
+历史版本1.5.1 / Android code9。使用 humanizer 检查13个产品页面及动态提示；本次仅调整文字和版本标记，没有变更业务逻辑、数据结构或接口。
 
 | 检查 | 结果 | 范围 |
 |---|---|---|

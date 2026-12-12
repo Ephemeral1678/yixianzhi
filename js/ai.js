@@ -10,7 +10,7 @@ const AI = {
     const key=LocalState.key,epoch=LocalState.epoch,current=()=>key===LocalState.key&&epoch===LocalState.epoch&&!LocalState.locked;await this.requireCapability(kind);if(!current())throw Error('账号已切换');await Consent.ensure();if(!current())throw Error('账号已切换');
     const encoded=await MediaCache.upload(input,current,{force:true});if(!current())throw Error('资料已切换');let op;
     try{op=await this.submit('/api/ai/operations',{kind,input:encoded});}
-    catch(e){if(!current())throw Error('账号已切换');if(e.code!=='AI_RETRY_REQUIRED'||!confirm('上次任务结果未确认。重试可能再次消耗额度，是否继续？'))throw e;op=await this.submit('/api/ai/operations',{kind,input:encoded,retry:true});}
+    catch(e){if(!current())throw Error('账号已切换');if(e.code!=='AI_RETRY_REQUIRED'||!confirm(['TRYON','RECOMMEND'].includes(kind)?'上次任务结果未确认。重试可能再次消耗额度，是否继续？':'重新处理会再次调用 AI，不扣会员次数。继续吗？'))throw e;op=await this.submit('/api/ai/operations',{kind,input:encoded,retry:true});}
     if(!current())throw Error('账号已切换');const id=op.operationId;Store.set({pendingOperations:[...new Set([...(Store.get().pendingOperations||[]),id])]});await LocalState.flush();
     for(let i=0;i<240;i++){
       if(!current())throw Error('任务已提交，可在试穿记录中查看');
@@ -21,9 +21,9 @@ const AI = {
   },
   async capabilities(){if(AppAPI.demo)return {TRYON:{available:false,reason:'本地模式仅支持搭配拼图'},CUTOUT:{available:false,reason:'本地模式未连接图片处理服务'},INSPECT:{available:false},RECOMMEND:{available:false}};
     try{const r=await AppAPI.request('/api/ai/capabilities');if(!r.ok)throw Error();return (await r.json()).capabilities;}catch{return Object.fromEntries(['TRYON','CUTOUT','INSPECT','RECOMMEND'].map(k=>[k,{available:false,reason:'AI 服务暂时无法连接'}]));}},
-  async requireCapability(kind){const guard=this.guard(),cap=(await this.capabilities())[kind];guard();if(!cap?.available)throw Error(cap?.reason||'此 AI 功能暂不可用');},
+  async requireCapability(kind){const guard=this.guard(),cap=(await this.capabilities())[kind];guard();if(!cap?.available)throw Error(kind==='TRYON'?'试穿服务暂不可用':cap?.reason||'此 AI 功能暂不可用');},
   async inspect(image,purpose,target){const r=await this.operation('INSPECT',{image,purpose,target});if(r.inspection!=='passed')throw Error((r.inspection==='needs_selection'?'照片里有多件衣物或多个人，请换一张只拍一件衣服或一个人的照片。':'这张照片不适合继续处理。')+(r.reason||''));return r.operationId;},
-  async cutout(item){const guard=this.guard();await this.requireCapability('CUTOUT');guard();if(!confirm('先检查照片，再去背景；这两步都可能消耗额度。有可复用的检查结果时会直接使用；重新检查仍可能消耗额度。继续？'))throw Object.assign(Error('已取消'),{handled:true});
+  async cutout(item){const guard=this.guard();await this.requireCapability('CUTOUT');guard();if(!confirm('先检查照片，再去背景。这两步会调用 AI，不扣会员次数。继续？'))throw Object.assign(Error('已取消'),{handled:true});
     const key=LocalState.key,epoch=LocalState.epoch;await CloudSync.run();if(key!==LocalState.key||epoch!==LocalState.epoch||LocalState.locked)throw Error('账号已切换');
     const input={image:item.originalImage||item.dataUrl,purpose:'garment',target:item.cat,itemId:item.id};input.inspectionId=await this.inspect(input.image,'garment',item.cat);if(key!==LocalState.key||epoch!==LocalState.epoch||LocalState.locked)throw Error('账号已切换');return this.operation('CUTOUT',input);},
   _online: null,   // 后端是否在线（null=未探测）
@@ -116,11 +116,12 @@ const AI = {
     if (!AppAPI.demo) {
       try {
         await this.requireCapability('TRYON');entryGuard();
-        if(!confirm('先检查人物照和所选衣物，再生成试穿图。最多 '+(items.length+1)+' 次照片检查和 1 次生成，均可能消耗额度。有可复用的结果时会直接使用；重新检查或生成仍可能消耗额度。继续？'))throw Object.assign(Error('已取消'),{handled:true});
+        if(typeof Membership!=='undefined'){await Membership.preflight();entryGuard();}
+        if(!confirm('照片检查不扣次数，生成试穿图成功扣 1 次，复用已有结果不扣次数。继续？'))throw Object.assign(Error('已取消'),{handled:true});
         const key=LocalState.key,epoch=LocalState.epoch,current=()=>key===LocalState.key&&epoch===LocalState.epoch&&!LocalState.locked;
         const inspectionId=await this.inspect(modelImage,'person','full_body');const checked=[];
         for(const item of items){if(!current())throw Error('账号已切换');checked.push({...item,inspectionId:await this.inspect(item.image,'garment',item.category)});}if(!current())throw Error('账号已切换');
-        return await this.operation("TRYON", {modelImage,items:checked,...meta,inspectionId});
+        return await this.operation("TRYON", {modelImage,items:checked,...meta,inspectionId}).finally(()=>{if(typeof Membership!=="undefined")Membership.refresh();});
       } catch (e) {
         /* 后端在线但本次请求失败（网络闪断/服务重启/5xx）＝真失败，
            不带 mock——mock 只标记"无密钥/后端不在线"的预期降级 */
@@ -143,7 +144,7 @@ const AI = {
     };
     if (!AppAPI.demo) {
       try {
-        const r = await this.operation("RECOMMEND", payload);
+        const r = await this.operation("RECOMMEND", payload).finally(()=>{if(typeof Membership!=="undefined")Membership.refresh();});
         if (r && Array.isArray(r.items) && r.items.length) return r;
       } catch (e) { throw e; }
     }

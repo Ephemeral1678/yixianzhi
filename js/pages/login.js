@@ -1,4 +1,4 @@
-  if (AppAPI.demo) document.querySelector('.login-tip').textContent = '本地演示：资料保存在本机，未开启真实 AI';
+  if (window.APP_BUILD?.debug && AppAPI.demo) document.querySelector('.login-tip').textContent = '本地演示：资料保存在本机，未开启真实 AI';
 
   renderStatusbar();
 
@@ -56,7 +56,7 @@
     try {
       const data = await api("/api/auth/send-code", { email });
       startCd();
-      if (data.devCode) {
+      if (window.APP_BUILD?.debug && data.devCode) {
         /* 邮件服务未接入：验证码直发，自动填入方便演示 */
         $("#code").value = data.devCode;
         refreshLoginBtn();

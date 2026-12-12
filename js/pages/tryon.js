@@ -77,7 +77,7 @@
   function setLoading(on) {
     $('#genLoading').classList.toggle('show',on);
     $('#btnGenerate').disabled=on||(!AppAPI.demo&&!aiCaps.TRYON?.available);$('#btnGenerate').title=aiCaps.TRYON?.reason||'';
-    $('#btnGenerate').textContent=on?'处理中…':AppAPI.demo?'保存拼图':aiCaps.TRYON?.available?'生成试穿':'试穿暂不可用';
+    $('#btnGenerate').textContent=on?'处理中…':AppAPI.demo?'保存拼图':aiCaps.TRYON?.available?'生成试穿':'试穿服务暂不可用';
     $('#previewKind').textContent=genImage?'AI 试穿效果':'搭配拼图';contextLabel();
   }
 
