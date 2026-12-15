@@ -50,6 +50,7 @@ function execute(owner,kind,input,id){return (async()=>{
   }
  }
  else result=await require('./ai/'+({TRYON:'tryon',RECOMMEND:'recommend',VALIDATE:'validate'}[kind]))(real);control.assertCurrent();
+ if(kind==='TRYON'&&result&&result.image)result.image=await require('./ai/tryon-frame').frameImage(result.image,real.modelImage);
  if(kind==='CUTOUT'){const image=picture(owner,result.image),value={image,itemId:input.itemId};return {value,commit:()=>Object.assign(value,sync.applyCutout(owner,input.itemId,input.image,image,id,input.adapterVersion))};}
  if(kind==='TRYON'){
   if(!result.image)throw fail('模型未返回有效图片',502);

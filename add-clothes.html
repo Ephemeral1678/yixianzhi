@@ -14,7 +14,7 @@
 <body data-page="add-clothes">
 <div class="app">
  <div class="entry">
-  <button class="down" aria-label="返回" onclick="history.length > 1 ? AppNav.back() : AppNav.go('home.html')"><span data-icon="chevron-down"></span></button>
+  <button class="down" aria-label="返回" onclick="AppNav.back('home.html')"><span data-icon="chevron-down"></span></button>
   <h1>添加衣服</h1>
 
   <label id="tagOptions"><input id="tagHints" type="checkbox" checked> 用文件名和照片取色预填标签</label><div class="ways"><button class="way" id="wayAlbum"><span data-icon="photo"></span>相册多选</button><button class="way" id="wayCam"><span data-icon="camera"></span>拍一张</button></div>

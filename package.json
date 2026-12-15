@@ -21,7 +21,8 @@
     "test:sync": "node scripts/check-sync.cjs",
     "test:release": "node scripts/check-release.cjs",
     "test:studio": "node scripts/check-studio.cjs",
-    "test:journeys": "node scripts/check-journeys.cjs"
+    "test:journeys": "node scripts/check-journeys.cjs",
+    "test:back": "node scripts/check-back.cjs"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.2",

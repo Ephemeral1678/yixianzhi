@@ -13,6 +13,7 @@
 | npm run test:journeys | 拥有衣物日常选搭、想买锚点、同ID购买、禁用态、双图备份、稳定内容哈希、磁盘故障原地重试 | 无真实模型；390px 浏览器 |
 | npm run test:sync | 两设备预设隐藏、Blob/按需媒体、逐实体合并、冲突、丢回执、在途修改、保存失败、任务恢复/删除、账号隔离 | 本机 HTTP，服务端模型替身 |
 | npm run test:release | 远程模式零自动 AI、独立推荐/生成、刷新不重发、超过 30 MiB 流式备份、截断保护、旧版/文本/写故障/竞态、被回收输入恢复与账号延迟响应 | Native Backup 桥接被替换，不能视为 SAF 实机验收 |
+| npm run test:back | 系统返回键按应用内页面栈返回、主界面/登录/引导页停留与双击退出提示（Capacitor 替身） | 非真机；不验证系统手势、切后台与进程终止 |
 | scripts/verify-apk.ps1 | 签名、包名、中文名、版本、SDK、逐文件资源哈希及私有路径 | 不验证相册、相机、设备进程终止 |
 
 先 npm ci 与 build:web，再运行浏览器脚本。当前使用 Windows Chrome 路径 C:/Program Files/Google/Chrome/Application/chrome.exe，其他环境调整 executablePath。测试需可监听本机 TCP；受限环境需要允许本机测试。

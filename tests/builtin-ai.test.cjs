@@ -17,7 +17,7 @@ global.fetch=async(url,opts={})=>{const u=String(url);
 };
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
 const service=require('../server/ai-service'),control=require('../server/ai-control'),gateway=require('../server/ai/local-gateway'),sync=require('../server/sync-v2'),media=require('../server/media'),auth=require('../server/auth'),{db,ensureUser}=require('../server/database'),baidu=require('../server/ai/baidu');
-let image,ref,cutout,resultPng,cutoutPng;
+let image,portrait,ref,cutout,resultPng,cutoutPng;
 const owners=[];
 function owner(name){const email=name+'-'+owners.length+'@example.com';owners.push(email);ensureUser(email);control.setConsent(email,'ai_processing',true);return email;}
 async function done(email,id){for(let i=0;i<400;i++){const r=control.output(control.owned(email,id));if(!['queued','running'].includes(r.status))return r;await new Promise(r=>setTimeout(r,5));}throw Error('test task timeout');}
@@ -36,6 +36,7 @@ function defaultHandler(req){
  throw Error('Unexpected URL: '+req.url);
 }
 before(async()=>{image='data:image/png;base64,'+(await sharp({create:{width:64,height:64,channels:3,background:'#e8b320'}}).png().toBuffer()).toString('base64');
+ portrait='data:image/png;base64,'+(await sharp({create:{width:72,height:96,channels:3,background:'#d8d8d8'}}).png().toBuffer()).toString('base64');
  const transparent=await sharp({create:{width:64,height:64,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).png().toBuffer();
  const inner=await sharp({create:{width:32,height:32,channels:4,background:{r:230,g:160,b:30,alpha:1}}}).png().toBuffer();
  cutout='data:image/png;base64,'+(await sharp(transparent).composite([{input:inner,left:16,top:16}]).png().toBuffer()).toString('base64');
@@ -63,22 +64,39 @@ test('inspect uses Bailian OpenAI-compatible chat with server-side key and recor
 });
 test('integrated try-on checks every photo then generates with qwen-image and validates the returned image',async()=>{
  const o=owner('tryon1'),before=calls.length;
- const result=await done(o,service.start(o,'TRYON',{workflow:'checked-v1',modelImage:image,items:[{id:'c1',category:'上衣',image}],modelId:'m1',context:{date:'2026-12-13',scene:'通勤',temperature:10}}).operationId);
+ const result=await done(o,service.start(o,'TRYON',{workflow:'checked-v1',modelImage:portrait,items:[{id:'c1',category:'上衣',image}],modelId:'m1',context:{date:'2026-12-13',scene:'通勤',temperature:10}}).operationId);
  assert.equal(result.status,'done');assert.match(result.image,/^media:[a-f0-9]{64}$/);
  const inspectCalls=calls.slice(before).filter(c=>c.url.endsWith('/compatible-mode/v1/chat/completions'));assert.equal(inspectCalls.length,2);
  const gen=calls.slice(before).find(c=>c.url.includes('/api/v1/services/aigc/multimodal-generation/generation'));assert.ok(gen);
- const body=JSON.parse(gen.body);assert.equal(body.model,'qwen-image-3.0-pro');const content=body.input.messages[0].content;
- assert.equal(content.length,3);assert.ok(content[0].image.startsWith('data:image/'));assert.ok(content[1].image.startsWith('data:image/'));assert.match(content[2].text,/图1是试穿者/);
+ const body=JSON.parse(gen.body);assert.equal(body.model,'qwen-image-3.0-pro');assert.equal(body.parameters.size,'866*1155');const content=body.input.messages[0].content;
+ assert.equal(content.length,3);assert.ok(content[0].image.startsWith('data:image/'));assert.ok(content[1].image.startsWith('data:image/'));assert.match(content[2].text,/图1是试穿者/);assert.match(content[2].text,/构图、人物大小与位置/);
+ const stored=media.read(o,result.image.slice(6));const outMeta=await sharp(Buffer.from(stored.split(',')[1],'base64')).metadata();
+ assert.deepEqual({width:outMeta.width,height:outMeta.height},{width:866,height:1155});
  const record=sync.get(o,'history',result.record.id);assert.ok(record&&!record.deleted);
 });
 test('try-on with three garments folds garment references into one board to stay within provider image limit',async()=>{
  const o=owner('tryon3'),before=calls.length;
  const items=[{id:'g1',category:'上衣',image},{id:'g2',category:'下装',image},{id:'g3',category:'鞋子',image}];
- const result=await done(o,service.start(o,'TRYON',{workflow:'checked-v1',modelImage:image,items,modelId:'m1',context:{date:'2026-12-13',scene:'通勤',temperature:10}}).operationId);
+ const result=await done(o,service.start(o,'TRYON',{workflow:'checked-v1',modelImage:portrait,items,modelId:'m1',context:{date:'2026-12-13',scene:'通勤',temperature:10}}).operationId);
  assert.equal(result.status,'done');
  const gen=calls.slice(before).find(c=>c.url.includes('/api/v1/services/aigc/multimodal-generation/generation'));assert.ok(gen);
- const content=JSON.parse(gen.body).input.messages[0].content;assert.equal(content.length,3);assert.equal(content.filter(c=>c.image).length,2);
+ const body=JSON.parse(gen.body);assert.equal(body.parameters.size,'866*1155');
+ const content=body.input.messages[0].content;assert.equal(content.length,3);assert.equal(content.filter(c=>c.image).length,2);
  assert.match(content[2].text,/衣物参考拼图，从左到右依次为：上衣、下装、鞋子/);
+});
+test('try-on output size follows the model photo aspect ratio within provider limits',()=>{
+ const aliyun=require('../server/ai/aliyun');
+ for(const [w,h,ew,eh] of [[1024,1536,1024,1536],[72,96,866,1155],[1200,900,1200,900],[120,2000,512,2048],[2000,4000,1024,2048]]){
+  const s=aliyun.tryonSize({width:w,height:h});assert.deepEqual(s,{width:ew,height:eh});
+  assert.ok(s.width>=512&&s.width<=2048&&s.height>=512&&s.height<=2048&&s.width*s.height<=2048*2048);
+ }
+});
+test('try-on frame normalizes any provider output to the model photo aspect ratio',async()=>{
+ const {frameImage}=require('../server/ai/tryon-frame');
+ const wide='data:image/png;base64,'+(await sharp({create:{width:400,height:120,channels:3,background:'#ffffff'}}).png().toBuffer()).toString('base64');
+ const framed=await frameImage(wide,portrait);
+ const meta=await sharp(Buffer.from(framed.split(',')[1],'base64')).metadata();
+ assert.deepEqual({width:meta.width,height:meta.height},{width:866,height:1155});
 });
 test('cutout exchanges Baidu token and requests rgba segment, preserving original and transparent result',async()=>{
  const o=owner('cutout'),source=media.upload(o,image);addItem(o,'bcut',source);

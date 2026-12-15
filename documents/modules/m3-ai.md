@@ -14,11 +14,12 @@ AI_IMAGE_PROVIDER 支持云端 OpenRouter、自建本地 adapter（local）或�
 
 - INSPECT、RECOMMEND、VALIDATE 走阿里云百炼业务空间 OpenAI 兼容聊天接口（关闭思考模式 `enable_thinking:false`）；TRYON 走百炼 DashScope 同步多模态生成接口（`ALIYUN_TRYON_MODEL`，如 `qwen-image-3.0-pro`）。
 - qwen-image-3.0 系列最多接受 3 张参考图；当 1 张人物图 + 衣物超过 3 张时，服务端用 sharp 把衣物拼成一张带顺序的参考板再生成，提示词按从左到右说明类别。结果图片会下载、解码并规范到 App 限制内。
+- TRYON 显式传 `parameters.size`，按人物照宽高比计算（单边 512～2048，面积不超过 2.2M 的 1k 计费档），不再让多图请求按衣物/参考板决定比例；提示词要求保持图1构图、人物大小与位置，返回图比例或尺寸不一致时按目标尺寸居中裁切归一化后再落库。`server/ai/tryon-frame.js` 同时在任务执行层对所有 TRYON 供应商（内置、OpenRouter、本地 adapter）的返回图按人物照比例归一化，保证预览和试穿记录保存的图片比例一致；试穿记录查看器对修复前遗留的横条旧图按竖幅居中裁切展示。adapter 版本包含 `tryon-frame-v1`，旧试穿缓存和检查凭据随之失效。
 - CUTOUT 默认走百炼 `ALIYUN_CUTOUT_MODEL`（配置为 `qwen-image-2.1-pro`）：提示词要求输出真实 Alpha 透明通道（alpha=0）、禁止绘制棋盘格/马赛克背景；服务端不仅检查 PNG 透明通道，还检查透明像素占比和边界透明比例，拒绝把灰白棋盘格画进像素的假透明图，并用 `contain` 尺寸还原到原图宽高。等待结果时衣物预览会锁定编辑、购买、去背景、关闭和返回操作，任务在服务端持续执行，结束或重开后通过同步写回。未配置 `ALIYUN_CUTOUT_MODEL` 时回退到百度智能云「智能抠图」`/rest/2.0/image-process/v1/segment`（`return_form=rgba`，API Key/Secret Key 换 access_token 并缓存）。
 - 各供应商单独计预算：`AI_GLOBAL_DAILY_MICRO_USD`、`AI_USER_DAILY_MICRO_USD`、`AI_MAX_ALIYUN_MICRO_USD`、`AI_MAX_BAIDU_MICRO_USD` 均为正整数，否则对应能力保持不可用。一次合并试穿最多 1 次 TRYON + 每次检查 INSPECT，`AI_MAX_OPERATION_MICRO_USD` 需覆盖单次任务所有尝试。
 - 内置模式修改模型名会改变 adapter 版本（SHA-256 摘要，长度固定），使旧检查凭据失效。推送内容只发送用户同意并主动提交的照片或衣物标签；客户端与 APK 不含任何密钥。
 
-验证：`tests/builtin-ai.test.cjs` 用拦截式 fetch 替身覆盖能力判定、预算记录、检查、合并试穿（含 3 件衣物的参考板拼接）、百炼去背景与尺寸/透明校验、百度去背景兜底与 token 缓存、推荐和质检通道；全部通过。2026-12-15 授权小额真实联调（项目素材、临时账号）：百炼 `qwen3.5-plus` 的检查、推荐和质检可用，`qwen-image-3.0-pro` 试穿成功并落库，`qwen-image-2.1-pro` 去背景返回透明 PNG 并成功写回衍生图（原图 800×706，透明通道有效）；`qwen-3-plus` 不是该业务空间有效模型 ID，实际配置使用 `qwen3.5-plus`。百度智能抠图因应用返回 error_code 6 无权限暂未使用，可作未配置百炼去背景模型时的兜底。
+验证：`tests/builtin-ai.test.cjs` 用拦截式 fetch 替身覆盖能力判定、预算记录、检查、合并试穿（含 3 件衣物的参考板拼接与输出尺寸保持人物照比例）、百炼去背景与尺寸/透明校验、百度去背景兜底与 token 缓存、推荐和质检通道；全部通过。2026-12-15 授权小额真实联调（项目素材、临时账号）：百炼 `qwen3.5-plus` 的检查、推荐和质检可用，`qwen-image-3.0-pro` 试穿成功并落库，`qwen-image-2.1-pro` 去背景返回透明 PNG 并成功写回衍生图（原图 800×706，透明通道有效）；`qwen-3-plus` 不是该业务空间有效模型 ID，实际配置使用 `qwen3.5-plus`。百度智能抠图因应用返回 error_code 6 无权限暂未使用，可作未配置百炼去背景模型时的兜底。试穿输出尺寸与构图修改仅经替身测试验证，未再次调用真实付费模型。
 
 ## 触发规则
 

@@ -70,7 +70,7 @@
       await pullLightState();
       savedToast("登录成功");
       setTimeout(() => {
-        AppNav.go(Store.get().onboarded ? "home.html" : "onboarding.html");
+        AppNav.replace(Store.get().onboarded ? "home.html" : "onboarding.html");
       }, 500);
     } catch (e) {
       btn.textContent = "登录";

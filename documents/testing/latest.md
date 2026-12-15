@@ -1,5 +1,29 @@
 # 最近验证记录
 
+## 1.7.0 Android 系统返回键按应用内页面栈 · 2026-12-15
+
+- 现象：手机上连续按返回会沿 WebView 浏览器历史逐页倒退，甚至能退回登录/引导页；停在主界面按返回也没有退出确认。
+- 处理：`js/persistence.js` 的 `AppNav` 用 `sessionStorage` 维护应用内页面栈（页面文件+查询参数，不含 hash），子页面逐级返回；底部 tab 主页面（`home.html`、`wardrobe.html`、`history.html`、`profile.html`）与登录/引导页作为顶层清零返回栈并替换页面历史，不再保留登录页。顶层再按返回提示“再次点击将退出应用”，2 秒内再次按下才等待保存后调用 `App.exitApp()`。登录成功、引导完成、退出登录改为替换栈；直接打开子页面时按页面落点回到主界面；页面内返回按钮不再用 `history.length` 判断，统一走应用栈。`js/runtime.js` 的 `backButton` 不再依赖 `canGoBack`，先关闭弹窗/抽屉再调用 `AppNav.androidBack()`。
+- 验证：`npm run test:back`（新增 `scripts/check-back.cjs`，Playwright + Capacitor 原生替身）通过，覆盖登录→协议→返回登录、登录页/主界面/底部 tab 停留与双击退出、home→tryon 返回 home、我的→设置→账号逐级返回、深层退出登录后返回栈只保留登录页；`npm test` 72/72、`test:product`、`test:journeys`、`test:sync` 均通过；`npm run build:web` 已重建。
+- APK：重新打包 `artifacts/yixianzhi-1.7.0-debug.apk`（109,559,768 字节，SHA-256 `3E570E1996AD994C5389692D2B62CA6193DE6A1300CC5310B489D5A1765B9330`），已确认包内 `assets/public/js/persistence.js` 含应用返回栈与退出提示逻辑、`js/pages/history.js` 含旧试穿记录横条图居中裁切逻辑，`build-config.js` 仍指向调试地址 `http://172.24.153.147:8394`。
+- 未验收：尚未在 Android 真机复验系统手势返回、切后台与进程终止后的页面恢复；真机需重新安装包含新前端资源的 APK。
+
+## 1.7.0 Android 原生桥兼容与会员中心空白修复 · 2026-12-15
+
+- 现象：手机安装 debug APK 后会员中心只显示黑色空白账户卡、套餐区和数据全部不显示。
+- 原因：Capacitor Android 注入的 native-bridge 只提供 `Capacitor.Plugins` 等原生入口，不包含 `@capacitor/core` 的 `registerPlugin`；本项目页面未打包 `@capacitor/core`，`js/pages/membership.js` 顶层调用 `window.Capacitor.registerPlugin('Payment')` 抛出 TypeError，后续 `load()` 从未执行，页面停留在初始 HTML。`runtime.js` 的返回键监听、`AppNav.exit()` 和 `Backup` 原生入口也依赖该方法，存在同样隐患。
+- 处理：`js/runtime.js` 在 `window.Capacitor` 存在且缺少 `registerPlugin` 时补兼容入口，优先返回注入的 `Capacitor.Plugins[name]`（App/Payment/Backup），缺失时用 Proxy 转发到 `nativePromise`/`addListener`；已有 `registerPlugin`（测试替身或后续 core）不覆盖。`scripts/check-membership.cjs` 的原生替身改为真实 Android 结构（仅有 `Capacitor.Plugins` 和 `addListener`/`nativePromise`，没有 `registerPlugin`）。
+- 验证：`npm test` 72/72 通过；`test:membership`（含支付取消/继续支付/订单、规则、资料页、试穿页）、`test:product`、`test:production`、`test:release`、`test:studio`、`test:sync`、`test:journeys` 全部通过；`node scripts/build-web.cjs` 重建成功。
+- APK：`artifacts/yixianzhi-1.7.0-debug.apk`，109,550,644 字节，SHA-256 `EAD0824CA1590EE8B4395D6F18D1964593F94E6B3E262611134F7F49D98FC79F`；包名 `com.yixianzhi.app`，versionName 1.7.0，versionCode 11；v2 调试签名通过，证书 SHA-256 `0b8a69a0bffad550feab3fff33ea8e983f6f421cc724d6dd2b33c6debd9118d5`（与上一版一致，可覆盖安装）；APK 内 `assets/public/js/build-config.js` 指向 `http://172.24.153.147:8394`，debug 合并 manifest 的 `usesCleartextTraffic=true`。
+- 未验收：尚未在 Android 真机上重新安装验证会员中心实际渲染、返回键、支付回调和备份导出；真机调试需与电脑同一局域网且后端 8394 可访问。公网部署和正式签名仍待完成。
+
+## 1.7.0 试穿输出保持人物照尺寸与构图 · 2026-12-15
+
+- 原因：内置百炼 TRYON 未传 `parameters.size`，多图输入时输出比例随衣物/参考板变化，生成图在舞台按 contain 显示后模特变小、位置留白；保存到试穿记录的也是这张错误构图的图。
+- 处理：服务端按人物照宽高比计算 `size`（单边 512～2048、面积不超过 2.2M，保持人物照比例与 1k 计费档）；提示词要求保持图1构图、人物大小与位置；返回图比例或尺寸不一致时按目标尺寸居中裁切归一化，再按原流程保存到试穿记录。新增 `server/ai/tryon-frame.js`，在 `ai-service.execute` 对所有 TRYON 供应商（内置、OpenRouter、本地 adapter）的返回图统一按人物照比例归一化后再保存记录；试穿记录查看器对修复前遗留的横条旧图按竖幅居中裁切展示（旧文件本身不改写）。OpenRouter 试穿提示词同步补充构图保持要求。adapter 版本加入 `tryon-frame-v1`，旧试穿缓存与检查凭据失效。
+- 验证：`node --test tests/builtin-ai.test.cjs` 11/11 通过（新增输出尺寸保持比例、3 件衣物参考板仍按人物照出图、结果归一化到 866×1155、非内置供应商结果按人物照比例归一化等断言）；`npm test` 73/73 通过。
+- 未验收：未调用真实百炼模型复验新构图与人物大小位置的视觉效果；部署后需用隔离账号做一次真实试穿确认。前端舞台仍以相同 CSS 尺寸展示人物照与生成图；试穿记录只对旧图做查看时居中裁切，不改写历史媒体文件。
+
 ## 1.7.0 纯次数包计费 · 2026-12-15
 
 - 取消月付周期、续费排队、到期和月份计算；套餐配置去掉 `months`，保留 15/29/49 元对应 50/120/300 次。

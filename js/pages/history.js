@@ -64,7 +64,17 @@
     const cur = list()[vIndex];
     if (cur && cur.image) {
       $("#vPhoto").style.background = "#1a1a1c";
-      $("#vPhoto").innerHTML = `<img src="${MediaCache.src(cur.image)}" style="max-width:100%;max-height:100%;border-radius:20px;object-fit:contain">`;
+      $("#vPhoto").innerHTML = `<img src="${MediaCache.src(cur.image)}" alt="AI试穿效果" style="max-width:100%;max-height:100%;border-radius:20px;object-fit:contain">`;
+      /* 旧记录可能保存了模型返回的横条图；查看时按竖幅居中裁切展示，新记录本身已按人物照比例保存 */
+      const img = $("#vPhoto img");
+      const fitLegacy = () => {
+        if (img.naturalWidth > img.naturalHeight) {
+          img.style.width = "100%"; img.style.height = "100%";
+          img.style.objectFit = "cover"; img.style.background = "#fff";
+        }
+      };
+      img.addEventListener("load", fitLegacy);
+      if (img.complete) fitLegacy();
     } else {
       $("#vPhoto").style.background = tintOf(vIndex);
       $("#vPhoto").innerHTML = `<img src="assets/ph/model.svg">`;

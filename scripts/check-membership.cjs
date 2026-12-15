@@ -18,9 +18,14 @@ pay.query=async o=>({success:paid,tradeId:'test-'+o.id,id:o.id,channel:o.channel
   const page=await browser.newPage({viewport:{width:360,height:640}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(10000);
   await page.addInitScript(()=>{
-   window.Capacitor={isNativePlatform:()=>true,registerPlugin:n=>n==='Payment'?{pay:async args=>{
-    const first=!localStorage.getItem('channel');localStorage.setItem('channel',args.channel);return {cancelled:first};
-   }}:{addListener(){}}};
+   /* Match the real Android bridge: Capacitor.Plugins is injected, registerPlugin is not. */
+   window.Capacitor={isNativePlatform:()=>true,Plugins:{
+    Payment:{pay:async args=>{
+     const first=!localStorage.getItem('channel');localStorage.setItem('channel',args.channel);return {cancelled:first};
+    },consumeCancel:async()=>({cancelled:false})},
+    App:{addListener:()=>({remove:async()=>{}}),exitApp:async()=>{}},
+    Backup:{begin:async()=>({session:'test'}),write:async()=>{},finish:async()=>{},cancel:async()=>{}}
+   },addListener:()=>({remove:async()=>{}}),nativePromise:async()=>{throw Error('unexpected nativePromise')}};
   });
   const visit=async url=>{await page.goto(base+'/'+url);await page.waitForFunction(()=>window.APP_READY);};
   const email='billing@example.com',token=crypto.randomBytes(32).toString('base64url');ensureUser(email);

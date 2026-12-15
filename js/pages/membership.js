@@ -149,7 +149,7 @@
   };
   el('buy').onclick=()=>openSheet(null);
   el('dismiss').onclick=()=>dialog.close();
-  el('goBack').onclick=()=>AppNav.back();
+  el('goBack').onclick=()=>AppNav.back('profile.html');
   const onReturn=async()=>{
     const id=localStorage.getItem(pendingKey);if(!id||!current()||document.hidden||dialog.open||busy||checking)return;
     let cancelled=false;

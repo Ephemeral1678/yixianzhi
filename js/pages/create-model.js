@@ -14,7 +14,7 @@
   let leaving = false;
   function backToTryon(delay) {
     leaving = true;
-    setTimeout(() => history.length > 1 ? AppNav.back() : AppNav.go("tryon.html"), delay);
+    setTimeout(() => AppNav.back("tryon.html"), delay);
   }
 
   /* 预设模特（PRESET_MODELS 在 js/data.js，默认全部在模特列表里）
