@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const folder=fs.mkdtempSync(path.join(os.tmpdir(),'yxz-billing-'));
 const {privateKey,publicKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048,
   privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
-Object.assign(process.env,{NODE_ENV:'test',DATA_DIR:path.join(folder,'data'),DEMO_MODE:'false',
+Object.assign(process.env,{NODE_ENV:'test',DATA_DIR:path.join(folder,'data'),
   AUTH_SECRET:crypto.randomUUID(),ADMIN_TOKEN:crypto.randomUUID(),PAY_PUBLIC_ORIGIN:'https://example.invalid',
   WX_APP_ID:'wapp',WX_MCH_ID:'merchant',WX_SERIAL:'merchant-id',WX_PUBLIC_KEY_ID:'test-key',
   WX_API_V3_KEY:crypto.randomBytes(16).toString('hex'),WX_PUBLIC_KEY:publicKey,WX_PRIVATE_KEY:privateKey,
@@ -97,18 +97,19 @@ test('微信 v3 RSA 验签、AES-GCM 解密、公钥序号与幂等回调',async
  assert.equal((await post()).status,204);assert.equal((await post()).status,204);
  assert.equal(b.account(email).remaining,50);assert.equal(b.account(email).renewals.length,0);
 });
-test('续费按月顺延、不跨期，日账单差异不发权益，注销后拒绝旧流水',()=>{
+test('次数购买立即到账、长期有效、可叠加，日账单差异不发权益，注销后拒绝旧流水',()=>{
  const {email}=user(),o=b.create(email,opts()),p=proof(o);
- b.grant(p,'callback');const active=b.account(email);
- assert.equal(new Date(b.plusMonths(Date.parse('2028-01-31T01:00:00Z'),1)).toISOString(),'2028-02-29T01:00:00.000Z');
- assert.equal(b.account(email,active.endsAt).type,'expired');
+ b.grant(p,'callback');const first=b.account(email);
+ assert.equal(first.type,'credits');assert.equal(first.remaining,50);assert.equal(first.renewals.length,0);
+ const used=crypto.randomUUID();b.reserve(email,auth.generation(email),used,1,b.availablePeriod(email,'TRYON'));b.settle(used,1,true);
+ assert.equal(b.account(email).remaining,49);
  const renewal=b.create(email,opts());b.grant(proof(renewal),'query');
- assert.equal(b.account(email).renewals[0].startsAt,active.endsAt);
- assert.equal(b.account(email,active.endsAt).period,renewal.id);
+ assert.equal(b.account(email).remaining,99);
+ assert.equal(b.account(email,Date.now()+365*86400000).remaining,99);assert.equal(b.account(email,Date.now()+365*86400000).type,'credits');
  const date=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
  const report=reconcile({date,channel:'alipay',rows:[{...p,priceFen:999}]});
  assert.ok(report.issues.some(i=>i.id===o.id));
- assert.equal(b.account(email).renewals.length,1);
+ assert.equal(b.account(email).renewals.length,0);
  auth.remove(email);ensureUser(email);assert.throws(()=>b.grant(p,'callback'));
  assert.equal(b.account(email).type,'trial');
 });
@@ -174,7 +175,7 @@ test('在线 WAL 快照校验数据库和图片，拒绝覆盖或恢复损坏的
  assert.throws(()=>backup.restore(src,next),/Media/);assert.equal(fs.existsSync(next),false);
 });
 
-test('付费周期用尽时新套餐立即生效，已扣次数保留在原周期',()=>{
+test('次数用尽时阻止扣次操作，再次购买立即叠加',()=>{
  const {email}=user(),o=b.create(email,opts());
  b.grant(proof(o),'callback');
  for(let i=0;i<50;i++){
@@ -183,10 +184,10 @@ test('付费周期用尽时新套餐立即生效，已扣次数保留在原周�
    b.settle(id,1,true);
  }
  assert.equal(b.account(email).remaining,0);
- assert.throws(()=>b.availablePeriod(email,'RECOMMEND'),e=>e.code==='MEMBERSHIP_LIMIT');
+ assert.throws(()=>b.availablePeriod(email,'RECOMMEND'),e=>e.code==='MEMBERSHIP_LIMIT'&&/次数已用完/.test(e.message));
  const next=b.create(email,{...opts(),planId:'standard',priceFen:2900});
  b.grant({...proof(next),priceFen:2900},'callback');
- assert.equal(b.account(email).period,next.id);assert.equal(b.account(email).remaining,120);
+ assert.equal(b.account(email).period,'wallet');assert.equal(b.account(email).remaining,120);
 });
 
 test('组合试穿离页后继续，质检和生成共用一个任务，失败释放占用，按用户复用检查',async t=>{

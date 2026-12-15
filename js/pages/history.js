@@ -11,18 +11,17 @@
   const sel = new Set();
   const tintOf = i => TINTS[i % TINTS.length];
 
-  function list() { return Store.get().history; }
+  function list() { return Store.get().history.filter(h => h.kind !== 'collage'); }
 
   function renderGrid() {
     const l = list();
-    $("#countNote").textContent = `共 ${l.length} 张 · 仅自己可见`;
     $("#grid").innerHTML = l.length ? l.map((h, i) => `
       <div class="hcard" data-id="${h.id}" data-i="${i}">
         ${h.image
-          ? `<img src="${MediaCache.src(h.image)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" alt="${h.kind==='tryon'?'AI试穿效果':h.kind==='collage'?'演示拼贴':'旧版记录'}">`
+          ? `<img src="${MediaCache.src(h.image)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" alt="${h.kind==='tryon'?'AI试穿效果':'旧版记录'}">`
           : `<div class="bg" style="background:${tintOf(i)}"></div>
              <div class="fit"><img src="assets/ph/model.svg" alt="试衣照"></div>`}
-        <span style="position:absolute;bottom:6px;left:6px;background:#fff;padding:3px 6px;border-radius:6px;font-size:11px">${h.kind==='collage'?'演示拼贴':h.kind==='tryon'?'AI 试穿':'旧版记录'}</span><span class="ck"></span>
+        <span style="position:absolute;bottom:6px;left:6px;background:#fff;padding:3px 6px;border-radius:6px;font-size:11px">${h.kind==='tryon'?'AI 试穿':'旧版记录'}</span><span class="ck"></span>
       </div>`).join("")
       : `<div class="empty" style="grid-column:1/-1"><span class="empty-visual">${uiIcon("photo")}</span><h3>还没有试穿记录</h3><br><a href="home.html" class="btn btn-primary">去试穿</a></div>`;
 

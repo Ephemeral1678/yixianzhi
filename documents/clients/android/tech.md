@@ -12,7 +12,7 @@
 
 ## 本机状态与生命周期
 
-`LocalState` 使用 IndexedDB `yixianzhi` 的 `snapshots` 仓库，以 `AppAPI.scope|账号` 为分区。`scope` 区分不同后端和本地演示。内存中的 Store 是页面读写入口，快照、v2 基线/游标/冲突和新图片 Blob 同事务保存。
+`LocalState` 使用 IndexedDB `yixianzhi` 的 `snapshots` 仓库，以 `AppAPI.scope|账号` 为分区。`scope` 为服务根地址。内存中的 Store 是页面读写入口，快照、v2 基线/游标/冲突和新图片 Blob 同事务保存。
 
 `AppNav` 在内部链接、返回、退出前等待处理队列和保存队列。跨异步操作使用分区 key 与 epoch 防止旧账号响应写入新账号。
 

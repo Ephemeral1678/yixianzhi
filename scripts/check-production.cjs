@@ -24,31 +24,34 @@ function build(mode,apiOrigin){
   const page=await browser.newPage({viewport:{width:375,height:812}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>route.request().url().startsWith(base+'/')?route.continue():route.abort());
-  await page.addInitScript(()=>localStorage.setItem('yxz-connection','{"mode":"demo","base":"https://other.example.invalid"}'));
   async function visit(name){
     await page.goto(base+'/'+name+'.html');await page.waitForFunction(()=>window.APP_READY,null,{timeout:6000});
-    assert.equal(await page.evaluate(()=>AppAPI.demo),false);
     assert.equal(await page.locator('#endpoint,#save,#demo,.connection-link,#modalReset').count(),0);
   }
-  for(const name of ['login','settings','connection']){
+  for(const name of ['login','settings','profile']){
     await visit(name);assert.equal(await page.evaluate(()=>AppAPI.base),origin);
   }
-  for(const id of ['syncNow','export','import'])assert.ok(await page.locator('#'+id).isVisible());
+  await visit('settings');
+  const settingsText=await page.locator('body').innerText();
+  assert.ok(!settingsText.includes('服务连接'));
+  assert.ok(!settingsText.includes('重置演示数据'));
+  assert.ok(!settingsText.includes('测试版'));
+  assert.ok(!fs.existsSync(path.join(output,'connection.html')));
   assert.equal(build('--production-web',''),0);
   await visit('login');assert.equal(await page.evaluate(()=>AppAPI.base),base);
   assert.deepEqual(errors,[]);
   // Never load developer credentials. Configure the production process after requiring the test loader.
-  Object.assign(process.env,{NODE_ENV:'test',DATA_DIR:path.join(dir,'prod-db'),AUTH_SECRET:crypto.randomUUID(),DEMO_MODE:'true',
+  Object.assign(process.env,{NODE_ENV:'test',DATA_DIR:path.join(dir,'prod-db'),AUTH_SECRET:crypto.randomUUID(),
     DM_ACCESS_KEY_ID:'',DM_ACCESS_KEY_SECRET:'',OPENROUTER_API_KEY:'',DASHSCOPE_API_KEY:'',LOCAL_AI_URL:'',LOCAL_AI_VERSION:'',AI_IMAGE_PROVIDER:'local'});
   require('../server/ai/config');process.env.NODE_ENV='production';
   const app=require('../server/server');
   const svc=app.listen(0,'127.0.0.1');await new Promise(r=>svc.once('listening',r));
   try{
     const api='http://127.0.0.1:'+svc.address().port+'/api/';
-    const health=await (await fetch(api+'health')).json();assert.equal(health.demo,false);assert.equal(health.aiReady,false);
+    const health=await (await fetch(api+'health')).json();assert.equal(health.demo,undefined);assert.equal(health.aiReady,false);
     const otp=await fetch(api+'auth/send-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'test@example.com'})});
     assert.equal(otp.status,503);assert.ok(!(await otp.json()).devCode);
   }finally{svc.close();require('../server/database').db.close();}
-  console.log('PASS HTTPS pin, no debug controls, sync and backup present, same-origin web, production OTP fail-closed');
+  console.log('PASS HTTPS pin, no demo or service-connection controls, same-origin web, production OTP fail-closed');
  }finally{if(browser)await browser.close();if(server)server.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

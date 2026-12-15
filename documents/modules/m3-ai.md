@@ -6,7 +6,19 @@
 
 照片检查、去背景不扣会员次数。TRYON 和 RECOMMEND 创建任务时各预留 1 次，成功入库时扣次。重启、失败和规则兜底释放用户占用，供应商预留仍保留。缓存命中不重复扣次。计次规则见 [M5](m5-billing.md)。试穿记录页区分排队、处理中、失败与结果未知。重试需主动确认。
 
-AI_IMAGE_PROVIDER 选择云端 OpenRouter 或本地 adapter。云端按服务端配置的两个模型做 INSPECT 和 TRYON，不提供生图式去背景。检查凭据与图片、用途、账号和适配版本绑定。详见[部署指南](../core/deployment.md)。
+AI_IMAGE_PROVIDER 支持云端 OpenRouter、自建本地 adapter（local）或内置供应商（builtin）。内置模式由部署者在 `server/.env` 统一配置阿里云百炼（可选百度智能云兜底）密钥和模型，App 用户不配置任何 AI 参数。检查凭据与图片、用途、账号和适配版本绑定。详见[部署指南](../core/deployment.md)。
+
+## 内置供应商（builtin）
+
+实现位于 [aliyun.js](../../server/ai/aliyun.js)、[baidu.js](../../server/ai/baidu.js) 和 [local-gateway.js](../../server/ai/local-gateway.js)。`AI_IMAGE_PROVIDER=builtin` 时：
+
+- INSPECT、RECOMMEND、VALIDATE 走阿里云百炼业务空间 OpenAI 兼容聊天接口（关闭思考模式 `enable_thinking:false`）；TRYON 走百炼 DashScope 同步多模态生成接口（`ALIYUN_TRYON_MODEL`，如 `qwen-image-3.0-pro`）。
+- qwen-image-3.0 系列最多接受 3 张参考图；当 1 张人物图 + 衣物超过 3 张时，服务端用 sharp 把衣物拼成一张带顺序的参考板再生成，提示词按从左到右说明类别。结果图片会下载、解码并规范到 App 限制内。
+- CUTOUT 默认走百炼 `ALIYUN_CUTOUT_MODEL`（配置为 `qwen-image-2.1-pro`）：提示词要求输出真实 Alpha 透明通道（alpha=0）、禁止绘制棋盘格/马赛克背景；服务端不仅检查 PNG 透明通道，还检查透明像素占比和边界透明比例，拒绝把灰白棋盘格画进像素的假透明图，并用 `contain` 尺寸还原到原图宽高。等待结果时衣物预览会锁定编辑、购买、去背景、关闭和返回操作，任务在服务端持续执行，结束或重开后通过同步写回。未配置 `ALIYUN_CUTOUT_MODEL` 时回退到百度智能云「智能抠图」`/rest/2.0/image-process/v1/segment`（`return_form=rgba`，API Key/Secret Key 换 access_token 并缓存）。
+- 各供应商单独计预算：`AI_GLOBAL_DAILY_MICRO_USD`、`AI_USER_DAILY_MICRO_USD`、`AI_MAX_ALIYUN_MICRO_USD`、`AI_MAX_BAIDU_MICRO_USD` 均为正整数，否则对应能力保持不可用。一次合并试穿最多 1 次 TRYON + 每次检查 INSPECT，`AI_MAX_OPERATION_MICRO_USD` 需覆盖单次任务所有尝试。
+- 内置模式修改模型名会改变 adapter 版本（SHA-256 摘要，长度固定），使旧检查凭据失效。推送内容只发送用户同意并主动提交的照片或衣物标签；客户端与 APK 不含任何密钥。
+
+验证：`tests/builtin-ai.test.cjs` 用拦截式 fetch 替身覆盖能力判定、预算记录、检查、合并试穿（含 3 件衣物的参考板拼接）、百炼去背景与尺寸/透明校验、百度去背景兜底与 token 缓存、推荐和质检通道；全部通过。2026-12-15 授权小额真实联调（项目素材、临时账号）：百炼 `qwen3.5-plus` 的检查、推荐和质检可用，`qwen-image-3.0-pro` 试穿成功并落库，`qwen-image-2.1-pro` 去背景返回透明 PNG 并成功写回衍生图（原图 800×706，透明通道有效）；`qwen-3-plus` 不是该业务空间有效模型 ID，实际配置使用 `qwen3.5-plus`。百度智能抠图因应用返回 error_code 6 无权限暂未使用，可作未配置百炼去背景模型时的兜底。
 
 ## 触发规则
 
@@ -18,7 +30,7 @@ AI_IMAGE_PROVIDER 选择云端 OpenRouter 或本地 adapter。云端按服务端
 | 生成试穿 | 模特、1～4 件衣物（包包和配饰仅在画布使用）、检查流程标识、context 与关联 ID | 单独点击生成；保存对应图片和试穿记录 |
 | 照片质检 | 用户照片 | 服务接口可用；上传照片页面不自动调用 |
 
-未配置 AI 时手动管理仍可用。线上失败如实展示；本地演示和非生产服务端演示使用替身。服务端演示即使误留密钥也禁止供应商出站。
+未配置 AI 时手动管理仍可用。线上失败如实展示；客户端在能力查询失败或能力未配置时直接显示对应服务暂不可用，服务端不提供演示或替身回退。
 
 ## 任务生命周期
 
@@ -44,7 +56,7 @@ AI_IMAGE_PROVIDER 选择云端 OpenRouter 或本地 adapter。云端按服务端
 | AI_MAX_ATTEMPTS_PER_OPERATION | 每操作累计最多 16 次尝试 |
 | AI_MAX_OPERATION_MICRO_USD | 每操作累计预留默认 1,000,000 |
 
-金额为整数 micro USD，1 美元 = 1,000,000；按 UTC 日期计日。授权、并发、金额与累计次数在事务中检查并预留，再发送请求。失败、超时和未知结果不退预留；保存供应商请求号及可取得的用量供核对。注销匿名化费用归属，保留全站已用预算。
+金额为整数 micro USD，1 美元 = 1,000,000；按北京时间日期计日（每日 0 点重置，与用户试用次数一致）。授权、并发、金额与累计次数在事务中检查并预留，再发送请求。失败、超时和未知结果不退预留；保存供应商请求号及可取得的用量供核对。注销匿名化费用归属，保留全站已用预算。任务开始前和重试时会预检该用户是否还有至少一次供应商调用预算，不足时直接返回“今日 AI 服务已达上限，请明天再试”且不创建失败任务；会员接口同时返回 AI 服务可用状态，预算不足时客户端显示服务上限原因而不是只显示“剩余次数”。供应商预算与会员次数仍是两套账：次数在成功时扣减、失败退回，预算按每次尝试预留且不退回。
 
 内部预留不是供应商账单硬上限。部署者必须根据所选模型设置保守单次上限，并在供应商侧设置账户额度。服务端请求/响应有大小和超时限制。
 

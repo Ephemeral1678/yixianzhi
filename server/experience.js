@@ -2,15 +2,15 @@ const {db}=require('./database'),b=require('./billing'),auth=require('./auth'),c
 const weather=require('./weather'),{randomUUID}=require('node:crypto');
 function sale(owner){
   const unavailable={available:false,reason:'AI 服务暂不可用，已暂停新购和续费。已付款订单仍可查询。'};
-  if(auth.demo||process.env.MEMBERSHIP_SALES==='off')return unavailable;
+  if(process.env.MEMBERSHIP_SALES==='off')return unavailable;
   try{
     const n=control.integer;
     for(const kind of ['TRYON','RECOMMEND']){
       require('./ai-service').configured(kind);
       if(!control.quota(owner,kind))return {available:false,reason:'今日 AI 任务已达上限，购买套餐不能解除当天限制。'};
     }
-    const ceiling=Math.max(3*n(process.env.AI_IMAGE_PROVIDER==='openrouter'?'AI_MAX_OPENROUTER_MICRO_USD':'AI_MAX_LOCAL_MICRO_USD'),n('AI_MAX_OPENROUTER_MICRO_USD'));
-    const cost=db.prepare('SELECT coalesce(sum(reserved),0) total,coalesce(sum(CASE WHEN owner=? THEN reserved ELSE 0 END),0) mine FROM ai_usage WHERE budget_day=?').get(owner,new Date().toISOString().slice(0,10));
+    const ceiling=Math.max(3*n(process.env.AI_IMAGE_PROVIDER==='openrouter'?'AI_MAX_OPENROUTER_MICRO_USD':process.env.AI_IMAGE_PROVIDER==='builtin'?'AI_MAX_ALIYUN_MICRO_USD':'AI_MAX_LOCAL_MICRO_USD'),n('AI_MAX_OPENROUTER_MICRO_USD'),n('AI_MAX_ALIYUN_MICRO_USD'),n('AI_MAX_BAIDU_MICRO_USD'));
+    const cost=db.prepare('SELECT coalesce(sum(reserved),0) total,coalesce(sum(CASE WHEN owner=? THEN reserved ELSE 0 END),0) mine FROM ai_usage WHERE budget_day=?').get(owner,control.day());
     if(!n('AI_MAX_CONCURRENCY',6)||!n('AI_MAX_OPERATIONS',12)||n('AI_MAX_ATTEMPTS_PER_OPERATION',16)<3||n('AI_MAX_OPERATION_MICRO_USD',1000000)<ceiling||
        cost.total+ceiling>n('AI_GLOBAL_DAILY_MICRO_USD')||cost.mine+ceiling>n('AI_USER_DAILY_MICRO_USD')||control.quota(owner,'INSPECT')<2)return unavailable;
     for(const kind of ['TRYON','RECOMMEND']){
@@ -21,6 +21,17 @@ function sale(owner){
   }catch{return unavailable;}
 }
 function requireSale(owner){const state=sale(owner);if(!state.available)throw b.fail(state.reason,503);}
+function aiStatus(owner){
+  try{
+    const ai=require('./ai-service');
+    for(const kind of ['TRYON','RECOMMEND']){
+      ai.configured(kind);
+      const status=control.budgetStatus(owner,kind);
+      if(!status.available)return status;
+    }
+    return {available:true};
+  }catch(e){return {available:false,reason:'AI 服务暂不可用'};}
+}
 const info=()=>({operator:(process.env.SERVICE_OPERATOR||'').trim().slice(0,100),email:/^[\w.+-]+@[\w.-]+\.\w+$/.test(process.env.SUPPORT_EMAIL||'')?process.env.SUPPORT_EMAIL:'',cities:weather.cities()});
 function message(value){
   if(typeof value!=='string'||!value.trim()||value.length>800)throw b.fail('请填写 1 至 800 字');
@@ -28,7 +39,10 @@ function message(value){
 }
 function install(app,login,route){
   app.get('/api/service-info',(req,res)=>res.json(info()));
-  app.get('/api/weather',login,route(async(req,res)=>res.json(await weather.forecast(req.query.city))));
+  app.get('/api/weather',login,route(async(req,res)=>{
+    if(req.query.lat!==undefined||req.query.lon!==undefined)return res.json(await weather.forecastLocation(req.query.lat,req.query.lon));
+    return res.json(await weather.forecast(req.query.city));
+  }));
   app.get('/api/usage',login,route((req,res)=>{
     const owner=req.userEmail,before=Number(req.query.before||Number.MAX_SAFE_INTEGER);
     if(!Number.isSafeInteger(before)||before<1)throw b.fail('页码无效');
@@ -52,4 +66,4 @@ function install(app,login,route){
     res.json({ok:true});
   }));
 }
-module.exports={install,sale,requireSale};
+module.exports={install,sale,requireSale,aiStatus};

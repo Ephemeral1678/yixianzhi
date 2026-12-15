@@ -36,6 +36,8 @@
     color: var(--ink); padding: 10px 18px; min-height: 40px; border-radius: 999px;
     font-size: 15px; font-weight: 600; cursor: pointer;
   }
+  [data-page="history"] .pagehead { height: 72px; min-height: 72px; align-items: center; }
+  [data-page="history"] #historyTitle { line-height: 1.2; }
   .del-bar {
     position: sticky; bottom: calc(var(--nav-h) + 12px); z-index: 20;
     margin: 0 var(--pad);
@@ -92,12 +94,10 @@
 <body data-page="history">
 <div class="app" id="appRoot">
 
-  <div class="pagehead" style="padding-top:14px">
-    <div>
-      <div id="historyTitle" class="h-display rise" style="font-size:28px">试穿记录</div>
-      <div class="section-note rise" id="countNote" style="margin-top:6px"></div>
+  <div class="pagehead" style="padding-top:14px;align-items:center">
+    <div class="grow">
+      <div id="historyTitle" class="h-display rise" style="font-size:28px;line-height:1.2">试穿记录</div>
     </div>
-    <span class="grow"></span>
     <button class="edit-pill rise" id="btnEdit">编辑</button>
   </div>
 

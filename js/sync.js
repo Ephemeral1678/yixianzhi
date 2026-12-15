@@ -3,7 +3,7 @@ const CloudSync={
  keys:['dataVersion','customOutfits','account','profile','favorites','wardrobe','deletedItems','onboarded','privacyOk','curModel','customItems','models','history','historySeeded','processedSegmentTargets'],
  snapshot(){const s=Store.get(),out={};for(const k of this.keys)if(s[k]!==undefined)out[k]=structuredClone(s[k]);out.dataVersion=4;out.account={nick:s.account?.nick||'',avatar:s.account?.avatar||''};return out;},
  stop(){clearTimeout(this.timer);},reset(){this.stop();this.activeRun=++this.runCounter;this.busy=false;},
- schedule(){this.stop();if(!AppAPI.demo&&!LocalState.locked)this.timer=setTimeout(()=>this.run(),1500);},
+ schedule(){this.stop();if(!LocalState.locked)this.timer=setTimeout(()=>this.run(),1500);},
  status(message){this.message=message;window.dispatchEvent(new Event('sync-status'));},
  meta(){return LocalState.record.v2||=( {base:{},cursor:0,watermark:null,conflicts:{},pending:null,initialized:false} );},
  same(a,b){return !!a?.deleted===!!b?.deleted&&Entities.json(a?.deleted?null:a?.data)===Entities.json(b?.deleted?null:b?.data);},
@@ -26,7 +26,7 @@ const CloudSync={
   m.pending=null;LocalState.record.conflict=Object.keys(m.conflicts).length>0;await LocalState.persist();
  },
  async run({choice=null}={}){
-  const r=LocalState.record;if(this.busy||AppAPI.demo||!r.state.account?.token||LocalState.locked)return;
+  const r=LocalState.record;if(this.busy||!r.state.account?.token||LocalState.locked)return;
   this.busy=true;const run=++this.runCounter;this.activeRun=run;const epoch=LocalState.epoch,key=LocalState.key;
   const current=()=>this.activeRun===run&&epoch===LocalState.epoch&&key===LocalState.key&&r===LocalState.record&&!LocalState.locked;
   try{

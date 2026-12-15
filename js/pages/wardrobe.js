@@ -5,8 +5,21 @@
   let localScan = false;
   let pendingPurchase=null;
   let previewId = null, delTarget = null, deleteFocusId = null;
+  let cutoutBusy = false, cutoutReady = false, cutoutReason = '';
   const preview = $("#previewMask"), deleteDialog = $("#modalDel");
 
+  function syncCutoutButton() {
+    const btn = $('#cutoutGarment');
+    if (cutoutBusy) { btn.disabled = true; btn.textContent = '正在去背景…'; btn.title = ''; return; }
+    btn.disabled = !cutoutReady;
+    btn.textContent = cutoutReady ? '去背景' : '去背景暂不可用';
+    btn.title = cutoutReady ? '' : cutoutReason;
+  }
+  function lockPreview(locked) {
+    if (locked) preview.dataset.busy = '1'; else delete preview.dataset.busy;
+    preview.querySelectorAll('button').forEach(btn => { btn.disabled = locked; });
+    if (!locked) syncCutoutButton();
+  }
   function restoreItemFocus(id, attribute) {
     const button = $$('[' + attribute + ']').find(el => el.getAttribute(attribute) === id);
     (button || $("#closetSearch")).focus({preventScroll:true});
@@ -17,12 +30,26 @@
     $("#previewImg").alt = item.name || "衣物预览";
     $("#previewName").textContent = (item.name || "我的单品") + (isPresetItem(item.id) ? " · 预设" : item.ownership==="wishlist"?" · 想买":"");
     $("#previewCategory").textContent = [item.cat, item.scene].filter(Boolean).join(" · ");
-    $("#editGarment").hidden=!item.dataUrl;$("#purchaseGarment").hidden=item.ownership!=="wishlist";$("#cutoutGarment").hidden=!item.dataUrl;
-    $('#cutoutGarment').disabled=true;$('#cutoutGarment').textContent='去背景暂不可用';
-    AI.capabilities().then(c=>{if(previewId!==item.id||!preview.open)return;$('#cutoutGarment').disabled=!c.CUTOUT?.available;$('#cutoutGarment').textContent=c.CUTOUT?.available?'去背景':'去背景暂不可用';$('#cutoutGarment').title=c.CUTOUT?.reason||'';});
+    const preset = isPresetItem(item.id);
+    $(".preview-edit").hidden = preset || !item.dataUrl;
+    $("#editGarment").hidden=preset||!item.dataUrl;$("#purchaseGarment").hidden=preset||item.ownership!=="wishlist";$("#cutoutGarment").hidden=preset||!item.dataUrl;
+    cutoutReady = false; cutoutReason = '';
+    preview.querySelectorAll('button').forEach(btn => { btn.disabled = false; });
+    syncCutoutButton();
+    if (cutoutBusy) lockPreview(true);
+    AI.capabilities().then(c=>{if(previewId!==item.id||!preview.open)return;cutoutReady=!!c.CUTOUT?.available;cutoutReason=c.CUTOUT?.reason||'';if(!cutoutBusy)syncCutoutButton();});
     preview.showModal();
   }
-  $('#cutoutGarment').onclick=async()=>{const it=Store.get().customItems.find(i=>i.id===previewId);if(!it)return;const snapshot=structuredClone(it);$('#cutoutGarment').disabled=true;try{const r=await AI.cutout(snapshot);toast(r.applied?'背景已去除，原图仍保留':r.reason||'结果已保存，衣物已改变');preview.close();renderItems();}catch(e){if(!e.handled)toast(e.message);}finally{if(preview.open)$('#cutoutGarment').disabled=false;}};
+  $('#cutoutGarment').onclick=async()=>{
+    if(cutoutBusy)return;
+    const it=Store.get().customItems.find(i=>i.id===previewId);if(!it)return;
+    const snapshot=structuredClone(it);
+    cutoutBusy=true;lockPreview(true);
+    try{const r=await AI.cutout(snapshot);toast(r.applied?'背景已去除，原图仍保留':r.reason||'结果已保存，衣物已改变');if(preview.open)preview.close();renderItems();}
+    catch(e){if(!e.handled)toast(e.message);}
+    finally{cutoutBusy=false;if(preview.open)lockPreview(false);else delete preview.dataset.busy;}
+  };
+  preview.addEventListener('cancel', e => { if(cutoutBusy){e.preventDefault();toast('正在去背景，请稍候');} });
   $('#editGarment').onclick=()=>{const id=previewId;preview.close();AppNav.go('add-clothes.html?id='+encodeURIComponent(id));};
   $('#purchaseGarment').onclick=async()=>{const id=previewId,key=LocalState.key,epoch=LocalState.epoch,guard=AI.guard(),s=Store.get(),it=s.customItems.find(i=>i.id===id),retry=pendingPurchase?.id===id&&pendingPurchase.key===key&&pendingPurchase.epoch===epoch;if(!it||(it.ownership!=='wishlist'&&!retry))return;const button=$('#purchaseGarment');button.disabled=true;try{guard();if(it.ownership==='wishlist'){if(Store.set({customItems:s.customItems.map(i=>i.id===id?{...i,ownership:'owned',updatedAt:Date.now()}:i)})===false)throw Error('资料正在切换，请稍后重试');pendingPurchase={id,key,epoch};}else await LocalState.persist();await LocalState.flush();guard();pendingPurchase=null;button.textContent='已购买，移入衣橱';preview.close();renderItems();toast('已移入衣橱');}catch(e){button.textContent='重试保存';toast('购买状态尚未写入本机，请重试保存');}finally{button.disabled=false;}};
   $(".preview-close").addEventListener("click", () => preview.close());
@@ -38,6 +65,7 @@
   for (const dialog of [preview, deleteDialog]) {
     dialog.addEventListener("click", event => {
       if (event.target !== dialog) return;
+      if (dialog === preview && cutoutBusy) return;
       const r = dialog.getBoundingClientRect();
       if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
     });

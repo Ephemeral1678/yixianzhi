@@ -39,6 +39,7 @@
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
 
 html, body { height: 100%; }
 /* 手机上下拉回弹露出的区域也保持与顶部渐变同色系 */

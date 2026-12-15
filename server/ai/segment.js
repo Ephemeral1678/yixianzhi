@@ -91,7 +91,7 @@ async function tagOne(image) {
    前端拿它先铺占位卡片，再逐件调 segmentOne 点亮 */
 async function detect(req) {
   if (!req || !req.image) throw new Error("缺少 image 参数");
-  if (!OPENROUTER_API_KEY) return { items: [{ category: "上衣", description: "我的单品" }], mock: true };
+  if (!OPENROUTER_API_KEY) throw new Error("AI 服务尚未配置");
 
   let detected = [];
   try {
@@ -109,15 +109,11 @@ async function detect(req) {
 /* 第 2+3 步单拆：对一件识别结果生成平铺图 + 打标签（慢，10–30 秒）。
    target = detect 返回的一项 { category, description }
    strict=true（拆图卡片流用）：有密钥但生成失败时直接抛错 →
-   前端显示失败卡可重试，不再把原图当成品入橱（拆多件时兜底原图会一图三卡全重复）。
-   没配密钥仍走原图兜底 = 纯演示模式。 */
+   前端显示失败卡可重试，不再把原图当成品入橱（拆多件时兜底原图会一图三卡全重复）。 */
 async function segmentOne(req) {
   if (!req || !req.image) throw new Error("缺少 image 参数");
+  if (!OPENROUTER_API_KEY) throw new Error("AI 服务尚未配置");
   const d = req.target || { category: "上衣", description: "服装" };
-
-  if (!OPENROUTER_API_KEY) {
-    return { item: { image: req.image, category: "上衣", name: d.description || "我的单品" }, mock: true };
-  }
 
   let flat = req.flatImage || null;
   if (!flat && DASHSCOPE_API_KEY) {
@@ -159,11 +155,7 @@ async function segmentOne(req) {
 /* 旧契约保留：一次调用完成 识别→逐件平铺→标签（内部并行3件） */
 async function segment(req) {
   if (!req || !req.image) throw new Error("缺少 image 参数");
-
-  /* 没配密钥 → 占位行为：原图直接返回 */
-  if (!OPENROUTER_API_KEY) {
-    return { image: req.image, items: [{ image: req.image, category: "上衣", name: "我的单品" }], mock: true };
-  }
+  if (!OPENROUTER_API_KEY) throw new Error("AI 服务尚未配置");
 
   const detected = (await detect(req)).items;
   const items = (await Promise.all(detected.map(d => segmentOne({ image: req.image, target: d, strict:req.strict }))))

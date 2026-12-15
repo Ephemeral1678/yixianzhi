@@ -4,10 +4,10 @@
  const names={TRYON:'生成试穿',RECOMMEND:'AI 推荐',SPLIT:'衣物整理',VALIDATE:'照片检查',INSPECT:'照片检查',CUTOUT:'去背景'};
  const done={CUTOUT:'已完成去背景',TRYON:'已保存到试穿记录',RECOMMEND:'已完成推荐',INSPECT:'照片检查通过'};
  let running=false,timer,next=null,items=[],complete=false;
- const online=!AppAPI.demo&&!!Store.get().account?.token;
+ const online=!!Store.get().account?.token;
  function tab(tasks){
    if(tasks&&editing)$('#btnEdit').click();
-   $('#taskPanel').hidden=!tasks;$('#grid').hidden=tasks;$('#btnEdit').hidden=tasks;$('#countNote').hidden=tasks;
+   $('#taskPanel').hidden=!tasks;$('#grid').hidden=tasks;$('#btnEdit').hidden=tasks;
    $('#historyTitle').textContent=tasks?'任务中心':'试穿记录';
    taskButton.setAttribute('aria-pressed',tasks);photoButton.setAttribute('aria-pressed',!tasks);
    history.replaceState(null,'',tasks?'#tasks':'#photos');

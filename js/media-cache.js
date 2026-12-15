@@ -7,7 +7,7 @@ const MediaCache=window.MediaCache={
  async read(id,key=LocalState.key){return new Promise((ok,no)=>{const r=LocalState.db.transaction('media').objectStore('media').get(key+'|'+id);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});},
  async put(id,blob,key=LocalState.key){return new Promise((ok,no)=>{const t=LocalState.db.transaction('media','readwrite');t.objectStore('media').put(blob,key+'|'+id);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);});},
  async bytes(ref,key=LocalState.key){if(!/^media:[a-f0-9]{64}$/.test(ref))return this.blob(ref);const id=ref.slice(6),found=await this.read(id,key);if(found)return found;
-  if(key!==LocalState.key||AppAPI.demo)throw Error('本机缺少这张图片');
+  if(key!==LocalState.key)throw Error('本机缺少这张图片');
   const r=await AppAPI.request('/api/media/'+id);const data=await r.json();if(!r.ok)throw Error(data.error||'图片无法下载');
   if(key!==LocalState.key)throw Error('账号已切换');const b=await this.blob(data.dataUrl);if(await this.digest(await b.arrayBuffer())!==id)throw Error('图片校验失败');await this.put(id,b,key);return b;
  },

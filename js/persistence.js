@@ -64,7 +64,7 @@ const LocalState = window.LocalState = {
   },
   async logout() {
     await this.drain();await this.flush();
-    if(!AppAPI.demo&&this.record.state.account?.token){const r=await AppAPI.request('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok&&r.status!==401)throw Error('退出失败，请重试');}
+    if(this.record.state.account?.token){const r=await AppAPI.request('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok&&r.status!==401)throw Error('退出失败，请重试');}
     this.epoch++;CloudSync.reset();
     if(this.record.state.account) this.record.state.account.token='';await this.persist();
     localStorage.removeItem('yxz-active-account');await AppNav.go('login.html',true);

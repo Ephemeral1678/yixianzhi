@@ -2,22 +2,29 @@ const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
-process.env.NODE_ENV='test';process.env.DEMO_MODE='true';process.env.AUTH_SECRET='test-secret-only-at-least-32-characters';
+process.env.NODE_ENV='test';process.env.AUTH_SECRET='test-secret-only-at-least-32-characters';
 process.env.OPENROUTER_API_KEY='';process.env.DASHSCOPE_API_KEY='';process.env.DM_ACCESS_KEY_ID='';process.env.DM_ACCESS_KEY_SECRET='';
 process.env.DATA_DIR=path.resolve('.tooling/tests/api-'+Date.now());
+const mail=require('../server/mail');mail.enabled=true;const sentCodes=new Map();mail.sendMail=async(email,code)=>{sentCodes.set(email,code);};
 const realFetch=global.fetch;global.fetch=(url,options)=>{if(!String(url).startsWith('http://127.0.0.1:'))throw new Error('External network prohibited in tests');return realFetch(url,options);};
 const app=require('../server/server');
 const {db}=require('../server/database'),store=require('../server/store');
 let server,base,a,b;
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFhUAAAAASUVORK5CYII=';
 async function request(url,body={},token) {if(body&&(/\/api\/ai\/operations/.test(url)||/\/api\/segment\/(start|retry)$/.test(url)))body.actionId||=crypto.randomUUID();const r=await fetch(base+url,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});return {status:r.status,body:await r.json()};}
-async function login(email) {const code=await request('/api/auth/send-code',{email});assert.equal(code.status,200);const result=await request('/api/auth/login',{email,code:code.body.devCode});assert.equal(result.status,200);return result.body.token;}
+async function login(email) {const code=await request('/api/auth/send-code',{email});assert.equal(code.status,200);const result=await request('/api/auth/login',{email,code:sentCodes.get(email)});assert.equal(result.status,200);return result.body.token;}
 before(async()=>{server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port;a=await login('a@example.com');b=await login('b@example.com');});
 after(async()=>{await new Promise(r=>server.close(r));db.close();});
 test('OTP is consumed atomically: two submissions, only one succeeds',async()=>{
- const email='once@example.com',sent=await request('/api/auth/send-code',{email});
- const results=await Promise.all([request('/api/auth/login',{email,code:sent.body.devCode}),request('/api/auth/login',{email,code:sent.body.devCode})]);
+ const email='once@example.com',sent=await request('/api/auth/send-code',{email});assert.equal(sent.status,200);
+ const code=sentCodes.get(email);
+ const results=await Promise.all([request('/api/auth/login',{email,code}),request('/api/auth/login',{email,code})]);
  assert.deepEqual(results.map(x=>x.status).sort(),[200,400]);
+});
+test('saved session token can be validated without a new login',async()=>{
+ const ok=await fetch(base+'/api/auth/session',{headers:{Authorization:'Bearer '+a}});assert.equal(ok.status,200);assert.equal((await ok.json()).email,'a@example.com');
+ const no=await fetch(base+'/api/auth/session');assert.equal(no.status,401);
+ const bad=await fetch(base+'/api/auth/session',{headers:{Authorization:'Bearer invalid'}});assert.equal(bad.status,401);
 });
 test('private routes, CORS, and static publication boundary',async()=>{
  assert.equal((await request('/api/state/pull')).status,401);
@@ -45,6 +52,13 @@ test('rejects forged media references and image write failure leaves revision un
  assert.equal((await request('/api/state/pull',{},a)).body.version,2);
 });
 test('durable jobs: idempotency, owner check and stable item ids',async()=>{
+ const config=require('../server/ai/config'),segment=require('../server/ai/segment');
+ config.OPENROUTER_API_KEY='test-only';config.DASHSCOPE_API_KEY='test-only';
+ Object.assign(process.env,{AI_GLOBAL_DAILY_MICRO_USD:'10000',AI_USER_DAILY_MICRO_USD:'10000',AI_MAX_OPENROUTER_MICRO_USD:'100',AI_MAX_DASHSCOPE_MICRO_USD:'100'});
+ segment.detect=async()=>({items:[{category:'上衣',description:'测试'}]});
+ segment.segmentOne=async req=>({item:{image:req.image,category:'上衣',name:'测试衣物'}});
+ assert.equal((await request('/api/consents',{purpose:'ai_processing',granted:true},a)).status,200);
+ assert.equal((await request('/api/consents',{purpose:'ai_processing',granted:true},b)).status,200);
  const input={image:png,requestId:'test-idempotent-1'};
  const first=await request('/api/segment/start',input,a),again=await request('/api/segment/start',input,a);
  assert.equal(first.status,200);assert.equal(first.body.jobId,again.body.jobId);

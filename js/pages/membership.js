@@ -1,5 +1,5 @@
 (() => {
-  const {api,date,amount,description,limit}=Membership;
+  const {api,date,amount,description}=Membership;
   const el=id=>document.getElementById(id);
   const key=LocalState.key,epoch=LocalState.epoch;
   const current=()=>key===LocalState.key&&epoch===LocalState.epoch&&!LocalState.locked;
@@ -12,18 +12,17 @@
   function text(parent,tag,value){
     const node=document.createElement(tag);node.textContent=value;parent.append(node);return node;
   }
-  function showAccount(a){
+  function showAccount(a,ai){
     account=a;
     const card=el('accountCard');card.replaceChildren();
     text(card,'h2',description(a));
-    if(a.type==='member')text(card,'p',date(a.startsAt)+' 至 '+date(a.endsAt));
+    if(a.type==='credits')text(card,'p','购买次数长期有效，可继续购买叠加');
     else if(a.type==='trial')text(card,'p','每天 3 次，试用至 '+date(a.endsAt));
-    else text(card,'p',a.type==='expired'?'订阅已到期，已恢复免费账号。':'试用已结束，可继续使用本地搭配。');
+    else text(card,'p','试用已结束，购买次数后即可继续生成和推荐。');
     if(!a.remaining)text(card,'p',Membership.exhausted(a,sale));
-    for(const period of a.renewals)text(card,'p',period.name+' 将于 '+date(period.startsAt)+' 生效');
+    else if(ai&&ai.available===false)text(card,'p',ai.reason||'AI 服务暂不可用');
   }
-  const timing=()=>account?.type==='member'&&(account.remaining||account.held||account.renewals.length)?
-    '预计 '+date(account.renewals.at(-1)?.endsAt||account.endsAt)+' 生效，不自动续费。':'支付确认后立即生效，不自动续费。';
+  const timing=()=>'支付确认后立即到账，次数长期有效，不自动扣款。';
   function showPlans(plans){
     const options=el('options');options.replaceChildren();
     selected=plans.find(p=>p.id===(selected?.id||account?.plan?.id))||plans[0];
@@ -34,11 +33,11 @@
     for(const p of plans){
       const btn=text(options,'button','');btn.className='plan';btn.dataset.plan=p.id;
       btn.setAttribute('aria-pressed',String(selected===p));
-      const left=text(btn,'span','');text(left,'b',p.name);text(left,'small','每期 '+p.credits+' 次');
-      const right=text(btn,'span','');text(right,'strong',amount(p.priceFen));right.append(p.months===1?'/月':'/'+p.months+'个月');
+      const left=text(btn,'span','');text(left,'b',p.name);text(left,'small',p.credits+' 次');
+      const right=text(btn,'span','');text(right,'strong',amount(p.priceFen));
       btn.onclick=()=>{selected=p;showPlans(plans);};
     }
-    el('buy').textContent=!sale.available?'暂停购买':account?.type==='member'?'续费':'立即支付';
+    el('buy').textContent=!sale.available?'暂停购买':'立即支付';
     el('total').textContent=selected?amount(selected.priceFen):'';
   }
   function openSheet(o){
@@ -85,17 +84,17 @@
     const view=['#orders','#rules','#usage'].includes(location.hash)?location.hash.slice(1):'plans';
     for(const id of ['plans','orders','rules','usage'])el(id).hidden=id!==view;
     for(const id of ['plans','orders','usage'])el(id+'Tab').toggleAttribute('aria-current',id===view);
-    const offline=AppAPI.demo||!Store.get().account?.token;
-    el('rates').textContent='基础版每月 15 元 50 次，标准版每月 29 元 120 次，高级版每月 49 元 300 次。';
-    if(offline){el('accountCard').textContent=AppAPI.demo?'本地演示不提供订阅，请登录在线账号。':'请先登录';return;}
+    const offline=!Store.get().account?.token;
+    el('rates').textContent='基础版 15 元 50 次，标准版 29 元 120 次，高级版 49 元 300 次。次数购买后长期有效，可叠加。';
+    if(offline){el('accountCard').textContent='请先登录';return;}
     try{
       const data=await api(view==='orders'?'/api/orders':'/api/membership');
       if(!current()||seq!==run)return;
       sale=data.sale||{reason:'请升级服务后购买'};channels=data.channels;
-      if(sale.available&&(!native||!Object.values(channels).some(Boolean)))sale={available:false,reason:!native?'请在 Android 应用内购买。':'支付渠道暂不可用。'};showAccount(data.account);
+      if(sale.available&&(!native||!Object.values(channels).some(Boolean)))sale={available:false,reason:!native?'请在 Android 应用内购买。':'支付渠道暂不可用。'};showAccount(data.account,data.ai);
       if(view==='usage')await usage(run);else if(view==='orders')showOrders(data.orders);
       else{
-        el('rates').textContent=data.plans.map(p=>p.name+' '+amount(p.priceFen)+' / '+p.months+' 个月，含 '+p.credits+' 次').join('。');
+        el('rates').textContent=data.plans.map(p=>p.name+' '+amount(p.priceFen)+'，'+p.credits+' 次').join('。');
         showPlans(data.plans);
       }
     }catch(e){showError(e);}
@@ -109,7 +108,7 @@
         if(!current())return;
         const data=await api('/api/orders/'+encodeURIComponent(id)+'/check',{});
         if(!current())return;
-        showAccount(data.account);
+        showAccount(data.account,data.ai);
         if(data.order.status!=='pending'){
           if(localStorage.getItem(pendingKey)===id)localStorage.removeItem(pendingKey);
           const note=data.order.status==='paid'?'支付成功':'订单已关闭';

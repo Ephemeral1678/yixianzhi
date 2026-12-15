@@ -25,6 +25,7 @@
     min-height: 54px; padding: 14px 18px;
     background: none; border: none; text-align: left;
     font-family: var(--font-body); font-size: 16px; color: var(--ink);
+    text-decoration: none;
     cursor: pointer;
   }
   .srow:active { background: var(--fill); }
@@ -107,7 +108,6 @@
       <div id="fieldRows"></div>
     </div>
 
-    <div class="sgroup"><a class="srow" href="membership.html#rules"><span class="sl">额度使用说明</span><span>›</span></a><a class="srow" href="connection.html"><span class="sl">服务连接与同步</span><span>›</span></a></div>
     <!-- 关于与协议 -->
     <div class="sgroup rise d2">
       <button class="srow" onclick="openSheet('sheetAbout')">
@@ -138,10 +138,6 @@
     </div>
 
     <div class="sgroup"><div class="srow"><span class="sl">分享使用统计</span><label class="switch"><input type="checkbox" id="swAnalytics" aria-label="分享使用统计"></label></div></div>
-    <!-- 重置演示数据 -->
-    <div class="sgroup rise d3">
-      <button class="srow" style="justify-content:center;color:var(--danger);font-weight:700" onclick="openModal('modalReset')">重置演示数据</button>
-    </div>
   </div>
 </div>
 
@@ -160,20 +156,8 @@
 <div class="sheet" id="sheetAbout">
   <div class="sheet-grab"></div>
   <div class="about-brand">衣先知</div>
-  <div class="about-ver">v1.7.0 · Android 测试版</div>
-  <p class="about-intro">整理衣橱，保存搭配；也可连接 AI 服务获取搭配建议和试穿图。</p>
-</div>
-
-<!-- 重置演示数据确认 -->
-<div class="modal-mask" id="modalReset">
-  <div class="modal">
-    <h3>重置演示数据</h3>
-    <p>将清空本机演示中的衣物、收藏、试穿记录和上传照片。</p>
-    <div style="display:flex;gap:12px">
-      <button class="btn btn-ghost" style="flex:1" onclick="closeModal('modalReset')">取消</button>
-      <button class="btn btn-primary" style="flex:1" onclick="resetDemoData()">重置</button>
-    </div>
-  </div>
+  <div class="about-ver">v1.7.0</div>
+  <p class="about-intro">整理衣橱，保存搭配，使用 AI 获取搭配建议和试穿图。</p>
 </div>
 
 

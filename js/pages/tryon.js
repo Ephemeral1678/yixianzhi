@@ -36,12 +36,32 @@
   addEventListener('tryon-stage',e=>{if(generating)$('#stageProgress').textContent=e.detail;});
   function anchorId(){return wearing.find(id=>itemById(id)?.ownership==='wishlist')||(aiAround&&wearing.includes(aiAround)?aiAround:null)||wearing.find(isPresetItem)||null;}
   function contextLabel(){const trial=wearing.some(id=>itemById(id)?.ownership==='wishlist');$('#outfitContext').textContent=[trial?'试搭 · 含未购买衣物':wearing.some(isPresetItem)?'预设试搭':'',outfitContext.date,outfitContext.scene,outfitContext.temperature===null?'':outfitContext.temperature+'°C',ruleReason].filter(Boolean).join(' · ');}
+  let suggestRows=null;
+  function setSuggestHint(hint,dateKey,loading=false){
+    if(!hint)return;
+    const picked=loading||!suggestRows?null:WeatherContext.pick(suggestRows,dateKey);
+    hint.textContent=loading?'正在获取当地天气…':picked?('当地'+(dateKey===WeatherContext.today()?'当前':'预计')+' '+picked.temperature+'°C，已用于选搭。'):'天气暂不可用，将只按场景选搭。';
+  }
   $('#btnSuggest').onclick=()=>{
     const d=document.createElement('dialog');d.className='product-dialog';
-    d.innerHTML='<form><h2>选一套</h2><label>日期<input type="date" name="date" required></label><label>场景<select name="scene">'+WardrobeModel.scenes.map(x=>'<option>'+x+'</option>').join('')+'</select></label><label>温度（°C，手动设置）<input type="number" name="temperature" min="-50" max="60" placeholder="可选"></label><div class="product-actions"><button type="button" class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary">按条件选搭</button></div></form>';
-    const f=d.querySelector('form');f.elements.date.value=outfitContext.date||WardrobeModel.tomorrow();f.elements.scene.value=outfitContext.scene;f.elements.temperature.value=outfitContext.temperature??'';
+    d.innerHTML='<form><h2>选一套</h2><label>日期<input type="date" name="date" required></label><label>场景<select name="scene">'+WardrobeModel.scenes.map(x=>'<option>'+x+'</option>').join('')+'</select></label><p id="suggestWeather" role="status"></p><div class="product-actions"><button type="button" class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary">按条件选搭</button></div></form>';
+    const f=d.querySelector('form'),hint=d.querySelector('#suggestWeather');
+    f.elements.date.value=outfitContext.date||WeatherContext.tomorrow();f.elements.scene.value=outfitContext.scene;
+    const currentDate=()=>f.elements.date.value||WeatherContext.today();
+    if(suggestRows)setSuggestHint(hint,currentDate(),false);
+    else{
+      setSuggestHint(hint,currentDate(),true);
+      const peek=WeatherContext.peek();
+      (peek?Promise.resolve(peek):WeatherContext.load()).then(memo=>{suggestRows=memo.rows||[];if(d.open)setSuggestHint(hint,currentDate(),false);}).catch(()=>{if(d.open)hint.textContent='天气暂不可用，将只按场景选搭。';});
+    }
+    f.elements.date.onchange=()=>setSuggestHint(hint,currentDate(),false);
     d.querySelector('[data-close]').onclick=()=>d.close();d.onclose=()=>d.remove();
-    f.onsubmit=e=>{e.preventDefault();try{outfitContext=WardrobeModel.context({date:f.elements.date.value,scene:f.elements.scene.value,temperature:f.elements.temperature.value===''?null:Number(f.elements.temperature.value)});
+    f.onsubmit=e=>{e.preventDefault();try{
+      const chosenDate=f.elements.date.value;
+      let temp=null;
+      if(suggestRows){const picked=WeatherContext.pick(suggestRows,chosenDate);if(picked)temp=picked.temperature;}
+      if(temp===null&&chosenDate===outfitContext.date&&outfitContext.temperature!==null)temp=outfitContext.temperature;
+      outfitContext=WardrobeModel.context({date:chosenDate,scene:f.elements.scene.value,temperature:temp});
       const anchor=anchorId(),pool=recommendationItems(anchor),r=WardrobeModel.recommend(pool.length?pool:presetItems(),anchor,outfitContext,Store.get().profile.pref);
       board.restore([]);wearing=r.items;ruleReason=r.reason;curOutfitId=null;renderAll();applyTryon();d.close();if(!wearing.length)toast('先添加自己的衣服，或选择一件预设试搭');
     }catch(e){toast(e.message);}};document.body.append(d);d.showModal();
@@ -52,34 +72,11 @@
     return s.models.find(x => x.id === s.curModel) || s.models[0];
   }
 
-  /* 舞台底色自动取当前展示图片的边缘颜色，让照片与背景无缝衔接（占满上半屏） */
-  let stageCols = null;
-  function syncStageBg(src) {
-    const im = new Image();
-    im.onload = () => {
-      try {
-        const c = document.createElement("canvas");
-        c.width = im.width; c.height = im.height;
-        const x = c.getContext("2d");
-        x.drawImage(im, 0, 0);
-        const col = (X, Y) => { const d = x.getImageData(X, Y, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; };
-        stageCols = [col(3, 3), col(3, im.height - 4)];
-        $(".stage").style.background = `linear-gradient(180deg, ${stageCols[0]} 0%, ${stageCols[1]} 100%)`;
-        /* 页面外围与手机状态栏也跟着照片同色，整页无缝 */
-        $(".app").style.background = stageCols[0];
-        document.body.style.background = stageCols[0];
-        const tm = document.querySelector('meta[name="theme-color"]');
-        if (tm) tm.content = stageCols[0];
-      } catch {}
-    };
-    MediaCache.url(src).then(url=>im.src=url).catch(()=>{});
-  }
-
   /* 免费画布与真人试穿只共享选中的单品。 */
   function setLoading(on) {
     $('#genLoading').classList.toggle('show',on);
-    $('#btnGenerate').disabled=on||(!AppAPI.demo&&!aiCaps.TRYON?.available);$('#btnGenerate').title=aiCaps.TRYON?.reason||'';
-    $('#btnGenerate').textContent=on?'处理中…':AppAPI.demo?'保存拼图':aiCaps.TRYON?.available?'生成试穿':'试穿服务暂不可用';
+    $('#btnGenerate').disabled=on||!aiCaps.TRYON?.available;$('#btnGenerate').title=aiCaps.TRYON?.reason||'';
+    $('#btnGenerate').textContent=on?'处理中…':aiCaps.TRYON?.available?'生成试穿':'试穿服务暂不可用';
     $('#previewKind').textContent=genImage?'AI 试穿效果':'试衣照片';contextLabel();
   }
 
@@ -94,10 +91,8 @@
       /* 生成等待中：整页遮罩盖住模特与抽屉；台上保留旧生成图（没有则模特底图），失败时旧图不丢 */
       if (genImage) {
         wrap.innerHTML = `<img class="gen" src="${MediaCache.src(genImage)}" alt="试穿效果">`;
-        syncStageBg(genImage);
       } else {
         const modelSrc = m.dataUrl || defaultModelSrc();
-        syncStageBg(modelSrc);
         wrap.innerHTML = `<img class="base" id="modelImg" src="${MediaCache.src(modelSrc)}"
             onerror="this.onerror=null;this.src='assets/ph/model.svg'"
             style="${m.dataUrl ? "border-radius:18px" : ""}" alt="试衣照片">`;
@@ -108,12 +103,10 @@
     if (genImage) {
       /* 生图模型已把鞋子一起生成，直接展示整图，不再前端叠鞋 */
       wrap.innerHTML = `<img class="gen" src="${MediaCache.src(genImage)}" alt="试穿效果">`;
-      syncStageBg(genImage);
       setLoading(false);
       return;
     }
     const modelSrc = m.dataUrl || defaultModelSrc();
-    syncStageBg(modelSrc);
     setLoading(false);
     const base = `<img class="base" id="modelImg"
         src="${MediaCache.src(m.dataUrl || defaultModelSrc())}"
@@ -165,30 +158,22 @@
   async function doTryon() {
     if(generating)return;
     if(!wearing.length){toast('请先选择衣物');return;}
-    if(!AppAPI.demo&&(wearing.length>4||wearing.some(id=>['配饰','包包'].includes(itemById(id)?.cat)))){toast('真人试穿限 1～4 件，请先移除包包和配饰。');return;}
-    if(!AppAPI.demo)mode='person';else mode='flat';$('#stageProgress').textContent='正在准备照片，请留在本页';$('#openTasks').hidden=true;
+    if(wearing.length>4||wearing.some(id=>['配饰','包包'].includes(itemById(id)?.cat))){toast('真人试穿限 1～4 件，请先移除包包和配饰。');return;}
+    mode='person';$('#stageProgress').textContent='正在准备照片，请留在本页';$('#openTasks').hidden=true;
     const seq=++tryonSeq,epoch=LocalState.epoch,partition=LocalState.key;
     const snapshot={layout:board.positions(),items:structuredClone(wearing.map(itemById).filter(Boolean)),model:structuredClone(curModel()),outfitId:curOutfitId,time:Date.now(),base:defaultModelSrc(),context:structuredClone(outfitContext)};
     const current=()=>epoch===LocalState.epoch&&partition===LocalState.key&&!LocalState.locked;
     generating=true;renderStage();
     try {
-      let image=null,mock=false;
-      if(!image){
-        const modelImage=snapshot.model.dataUrl||await srcToDataUrl(snapshot.base,1200);
-        const items=await Promise.all(snapshot.items.map(async it=>({id:it.id,category:it.cat,image:await itemDataUrl(it)})));
-        if(!current()||seq!==tryonSeq)return;
-        const r=await AI.tryon(modelImage,items,{modelId:snapshot.model.id,outfitId:snapshot.outfitId||'',scene:snapshot.context.scene,context:snapshot.context});image=r.image;mock=!!r.mock;
-        if(!image&&!mock)throw Error('未生成图片，请重试');
-      }
+      const modelImage=snapshot.model.dataUrl||await srcToDataUrl(snapshot.base,1200);
+      const items=await Promise.all(snapshot.items.map(async it=>({id:it.id,category:it.cat,image:await itemDataUrl(it)})));
+      if(!current()||seq!==tryonSeq)return;
+      const r=await AI.tryon(modelImage,items,{modelId:snapshot.model.id,outfitId:snapshot.outfitId||'',scene:snapshot.context.scene,context:snapshot.context});
+      const image=r.image;
+      if(!image)throw Error('未生成图片，请重试');
       if(!current())return;
-      await LocalState.prepare(async()=>{
-        if(mock&&AppAPI.demo)image=await board.snapshot(snapshot.items,snapshot.layout);
-        if(!current())return;
-        if(AppAPI.demo){const id='h_'+crypto.randomUUID();Store.set({history:[{id,outfitId:snapshot.outfitId,modelId:snapshot.model.id,items:snapshot.items.map(i=>i.id),time:snapshot.time,scene:snapshot.context.scene,image,kind:'collage'},...Store.get().history].slice(0,1000)});await LocalState.flush();}
-        // Remote records arrive through sync; a deleted result must never be reinserted here.
-      });
-      if(!current())return;
-      if(seq===tryonSeq){genImage=mock?null:image;toast(mock?'演示拼贴已保存':'试穿效果已保存');}
+      // Remote records arrive through sync; a deleted result must never be reinserted here.
+      if(seq===tryonSeq){genImage=image;toast('试穿效果已保存');}
     }catch(e){if(current()&&!e.handled)toast(e.message||'生成失败，请重试');}
     finally{if(current()&&seq===tryonSeq){generating=false;renderStage();}}
   }
@@ -240,12 +225,9 @@
   function renderMineGrid() {
     const list = selectableItems().filter(i => cFilter === "全部" || i.cat === cFilter);
     /* 后台拆分任务进度卡：跨页面由轮询快照驱动（segCardList/segCardInner 在 app.js，衣橱页同款） */
-    const localCard = localScan
-      ? `<div class="dcell scan"><div class="split-prog"><span class="spname">AI 识别中…</span><div class="spbar"><i style="width:30%"></i></div></div></div>`
-      : "";
     const splitCards = segCardList().map(c => `<div class="dcell scan">${segCardInner(c)}</div>`).join("");
     $("#mineGrid").innerHTML =
-      `<div class="dcell add" data-add role="button" tabindex="0" aria-label="上传衣服">${uiIcon('plus')}</div>` + localCard + splitCards +
+      `<div class="dcell add" data-add role="button" tabindex="0" aria-label="上传衣服">${uiIcon('plus')}</div>` + splitCards +
       list.map(it => `
         <div class="dcell ${wearing.includes(it.id) ? "on" : ""}" data-i="${it.id}">
           ${it.dataUrl ? `<img src="${MediaCache.src(it.dataUrl)}">` : itemImg(it)}${isPresetItem(it.id)?'<span class="preset-badge">预设</span>':it.ownership==='wishlist'?'<span class="preset-badge">想买</span>':''}
@@ -257,7 +239,6 @@
 
   /* + 号：打开系统相册选图 → 提交后台拆分任务 → 进度卡逐件点亮入橱（与衣橱页同一套机制） */
   let uploading = false;   /* 提交进行中锁住 + 号，连点不再重复起付费任务 */
-  let localScan = false;   /* 离线回退的即时识别态 */
 
   function bindAdd() {
     $$("[data-add]").forEach(c => c.onclick = () => {
@@ -399,8 +380,22 @@
       if(before!==after)applyTryon();renderAll();
     }catch{if(key===LocalState.key&&epoch===LocalState.epoch){applyTryon();renderAll();}}
   });
+  function applyWeatherToOutfit(memo){
+    if(!memo?.rows)return;
+    const picked=WeatherContext.pick(memo.rows,outfitContext.date);
+    if(!picked||outfitContext.temperature===picked.temperature)return;
+    outfitContext=WardrobeModel.context({...outfitContext,temperature:picked.temperature});
+    saveDraft();contextLabel();
+  }
+  function startWeather(){
+    if(!Store.get().account?.token)return;
+    const peek=WeatherContext.peek();
+    if(peek){applyWeatherToOutfit(peek);return;}
+    WeatherContext.load().then(applyWeatherToOutfit).catch(()=>{});
+  }
   renderCatChips(); renderSceneChipsD(); renderAll();
   applyTryon();
+  startWeather();
 
   /* Restore the current local partition without starting another AI operation. */
   window.KEEP_BFCACHE = true;

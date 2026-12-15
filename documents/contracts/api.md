@@ -64,7 +64,7 @@ INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [
 
 ## 会员与订单
 
-用户接口使用登录 Bearer 令牌。时间为 Unix 毫秒，金额为整数分。错误 429 MEMBERSHIP_LIMIT 表示当前周期次数用尽或在处理中。客户端不能提交支付成功状态或自行发放次数。
+用户接口使用登录 Bearer 令牌。时间为 Unix 毫秒，金额为整数分。错误 429 MEMBERSHIP_LIMIT 表示试用当日或购买次数已用尽，或有任务正在处理。客户端不能提交支付成功状态或自行发放次数。
 
 | 方法与路径 | 输入与响应 |
 |---|---|
@@ -88,7 +88,7 @@ INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [
 | 路径 | 输入及结果 |
 |---|---|
 | GET /api/service-info | 公开返回 operator、email、cities。未配置显示为空 |
-| GET /api/weather?city=北京 | 只接受服务端城市名单。返回 city、updated、rows[{time,temperature}]。温度为摄氏整数。无有效数据时返回 503，界面可改手填 |
+| GET /api/weather?lat=39.9&lon=116.41 | 使用手机授权定位后四舍五入到两位小数的经纬度。服务端校验范围并按取整后的坐标缓存，向 MET Norway 取每日预报；返回 updated、rows[{time,temperature}]，温度为摄氏整数。无效坐标返回 400；WEATHER_CONTACT 未配置或上游失败返回 503。旧的 city 参数仍保留兼容，界面不再要求手动填写温度 |
 | GET /api/usage?before=… | 当前账号代次的最近 30 笔计次记录，返回 rows、next。每项含 operationId、kind、cycle、status、createdAt、cursor。状态有 held、used、released |
 | GET /api/support | 当前账号最新 50 条反馈及回复，返回 tickets |
 | POST /api/support | body 为 1～800 字字符串，可带当前用户的 orderId。成功 201 并返回 id。每 24 小时限 5 条 |

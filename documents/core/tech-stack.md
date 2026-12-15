@@ -12,7 +12,7 @@
 | 数据 | Node 内置 SQLite，WAL | 事务和版本检查；不是多实例数据库 |
 | 图片 | 私有文件目录、sharp 0.35.5 解码校验 | SQLite 保存归属、哈希、路径和大小 |
 | 本机 | IndexedDB 快照与 Blob | 按服务地址和账号隔离；图片按哈希缓存 |
-| AI | 本地 INSPECT/CUTOUT/TRYON 或云端 INSPECT/TRYON；OpenRouter 推荐、旧 DashScope 兼容 | 密钥仅在服务器；操作、授权与逐次预算网关已接入 |
+| AI | 本地 adapter、云 OpenRouter 或内置阿里云百炼 + 百度智能云（INSPECT/CUTOUT/TRYON/RECOMMEND/VALIDATE）；旧 DashScope 兼容 | 密钥仅在服务器 `.env`；操作、授权与逐次预算网关已接入 |
 | 验证 | node:test、Playwright、APK 校验脚本 | 使用临时数据与模型替身 |
 
 准确依赖版本以 [package.json](../../package.json) 和锁文件为准。云端试穿与照片检查模型由部署环境提供，推荐和旧任务模型集中在 [config.js](../../server/ai/config.js)，这里只记录配置位置，不承诺第三方模型持续可用或固定价格。
@@ -47,7 +47,7 @@ flowchart LR
 | `js/bootstrap.js` | 先打开本机数据，再顺序加载共享和页面脚本 |
 | `js/app.js`、`product.js` | 状态默认值、公共组件、搭配保存和收藏 |
 | `js/persistence.js` | IndexedDB、写入队列、导航前保存、备份 |
-| `js/runtime.js`、`sync.js`、`ai.js` | 服务连接、认证请求、同步、AI 调用 |
+| `js/runtime.js`、`sync.js`、`ai.js` | 固定地址请求、认证、同步、AI 调用 |
 | `js/pages/` | 各页面业务交互 |
 | `server/server.js` | 路由、鉴权、请求大小、静态发布边界 |
 | `server/database.js`、`state.js` | 建表/升级、兼容快照与字段校验 |

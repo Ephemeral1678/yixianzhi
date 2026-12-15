@@ -22,19 +22,8 @@
   }
   .model-wrap { position: relative; height: 96%; display: flex; align-items: flex-end; justify-content: center; }
   .model-wrap img.base { height: 100%; width: auto; max-width: 88vw; object-fit: contain; display: block; }
-  /* AI 生成的整图结果（真模型接入后） */
+  /* AI 生成的整图结果 */
   .model-wrap img.gen { height: 100%; width: auto; max-width: 88vw; object-fit: contain; display: block; border-radius: 18px; }
-  /* 本地叠图合成：按分类定位 */
-  .worn {
-    position: absolute; left: 50%; transform: translateX(-50%);
-    object-fit: contain;
-    filter: drop-shadow(0 4px 10px rgba(16,16,18,.18));
-    pointer-events: none;
-  }
-  .worn.cat-上衣   { top: 16%; height: 30%; max-width: 72%; }
-  .worn.cat-连体裙 { top: 16%; height: 52%; max-width: 66%; }
-  .worn.cat-下装   { top: 43%; height: 38%; max-width: 60%; }
-  .worn.cat-鞋子   { bottom: 0; height: 13%; max-width: 48%; }
 
   .stage-top {
     position: absolute; top: 8px; left: var(--pad); right: var(--pad);
@@ -94,7 +83,7 @@
     background: rgba(16,16,18,.85); color: #fff;
     font-size: 14px; font-weight: 600; white-space: nowrap;
   }
-  /* 生成进度条（模拟值，与拆图卡同款 AI 渐变） */
+  /* 生成进度条（与拆图卡同款 AI 渐变） */
   .gen-loading .gen-bar {
     width: 190px; height: 5px; border-radius: 3px;
     background: rgba(16,16,18,.12); overflow: hidden;
@@ -219,7 +208,7 @@
     </div>
 
     <span id="previewKind" class="preview-kind">搭配预览</span>
-    <div class="tryon-controls"><a href="membership.html#rules" style="display:block;text-align:center;color:#333;font-size:12px;line-height:20px"><span data-credit>本月剩余次数 · 查询中</span> · 计次说明 ›</a><div id="outfitContext" class="outfit-context" aria-live="polite"></div><div class="tryon-actions"><button class="btn btn-ghost" id="btnSaveOutfit">保存搭配</button><button class="btn btn-ghost" id="btnSuggest">选一套</button><button class="btn btn-ghost" id="btnAI">AI 推荐</button><button class="btn btn-primary" id="btnGenerate">生成试穿</button></div></div>
+    <div class="tryon-controls"><div id="outfitContext" class="outfit-context" aria-live="polite"></div><div class="tryon-actions"><button class="btn btn-ghost" id="btnSaveOutfit">保存搭配</button><button class="btn btn-ghost" id="btnSuggest">选一套</button><button class="btn btn-ghost" id="btnAI">AI 推荐</button><button class="btn btn-primary" id="btnGenerate">生成试穿</button></div></div>
     <div class="gen-loading" id="genLoading" role="status"><span class="spinner"></span><span id="stageProgress">正在准备照片，请留在本页</span><a hidden id="openTasks" href="history.html#tasks">查看任务</a></div>
   </div>
 

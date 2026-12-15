@@ -66,7 +66,11 @@
     /* 收藏 / 试穿 */
     function syncFav() {
       const on = Store.get().favorites.includes(o.id);
-      $("#btnFav2").innerHTML = uiIcon("star") + (on ? " 已收藏" : " 收藏");
+      const btn = $("#btnFav2");
+      btn.innerHTML = uiIcon("star");
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", String(on));
+      btn.setAttribute("aria-label", on ? "取消收藏搭配" : "收藏搭配");
     }
     $("#btnFav2").addEventListener("click", async () => {
       if(items.join(",")!==o.items.join(",")){await saveOutfitDialog(items,null,true);return;}

@@ -136,7 +136,6 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible {outline:2px so
 [data-page=login] .field {background:#f7f7f6;border:0;min-height:58px;}
 [data-page=login] #btnLogin {margin-top:2px;}
 .login-foot {padding:24px 28px calc(36px + env(safe-area-inset-bottom));}
-.connection-link {display:flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;font-size:12px;gap:6px;}
 [data-page=onboarding] .app {background:#fff;}
 [data-page=onboarding] .step {padding:0 24px;}
 [data-page=onboarding] .step-mid {padding-top:clamp(30px,18dvh,160px);}

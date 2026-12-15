@@ -3,9 +3,9 @@
  function show(tab){tabs.forEach(b=>{const on=b.dataset.tab===tab;b.setAttribute('aria-pressed',on);$('#'+b.dataset.tab).hidden=!on;});}
  tabs.forEach(b=>b.onclick=()=>{history.replaceState(null,'','#'+b.dataset.tab);show(b.dataset.tab);});
  show(['#privacy','#terms'].includes(location.hash)?location.hash.slice(1):'support');
- const form=$('#feedback'),status=$('#supportStatus'),canSend=!AppAPI.demo&&!!Store.get().account?.token;
- if(!AppAPI.demo)Membership.api('/api/service-info').then(d=>$('#operator').textContent=[d.operator,d.email].filter(Boolean).join(' · ')).catch(()=>{});
- if(!canSend){status.textContent='请登录在线账号后提交反馈或查看回复。';return;}
+ const form=$('#feedback'),status=$('#supportStatus'),canSend=!!Store.get().account?.token;
+ Membership.api('/api/service-info').then(d=>$('#operator').textContent=[d.operator,d.email].filter(Boolean).join(' · ')).catch(()=>{});
+ if(!canSend){status.textContent='请登录后提交反馈或查看回复。';return;}
  if(orderId)$('#orderHint').textContent='关联订单 '+orderId;
  form.hidden=false;
  async function list(){

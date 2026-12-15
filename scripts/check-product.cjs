@@ -1,18 +1,21 @@
-const {chromium}=require('@playwright/test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
-process.env.NODE_ENV='test';process.env.DEMO_MODE='true';process.env.AUTH_SECRET='product-test-secret-at-least-32-characters';
+const {chromium}=require('@playwright/test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),crypto=require('node:crypto');
+process.env.NODE_ENV='test';process.env.AUTH_SECRET='product-test-secret-at-least-32-characters';
 for(const k of ['OPENROUTER_API_KEY','DASHSCOPE_API_KEY','DM_ACCESS_KEY_ID','DM_ACCESS_KEY_SECRET'])process.env[k]='';
 process.env.DATA_DIR=path.resolve('.tooling/tests/product-'+Date.now());
-const app=require('../server/server');
+const app=require('../server/server'),{ensureUser,db}=require('../server/database'),auth=require('../server/auth');
 (async()=>{
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
  const context=await browser.newContext({viewport:{width:375,height:812}}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- let aiCalls=0;page.on('request',r=>{if(/\/api\/(tryon|recommend|segment|validate-photo|ai\/operations)/.test(r.url()))aiCalls++;});
+ let aiCalls=0;page.on('request',r=>{if(r.method()==='POST'&&/\/api\/(tryon|recommend|segment\/start|segment\/retry|validate-photo|ai\/operations)/.test(r.url()))aiCalls++;});
  const ready=()=>page.waitForFunction(()=>window.APP_READY);
  const visit=async p=>{await page.goto(base+'/'+p);await ready();};
  fs.mkdirSync('artifacts/product',{recursive:true});
  try{
-  await visit('login.html');await page.evaluate(()=>localStorage.setItem('yxz-connection',JSON.stringify({mode:'demo'})));await visit('wardrobe.html');
+  const email='product@example.com',token=crypto.randomBytes(32).toString('base64url');ensureUser(email);
+  db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').run(crypto.createHash('sha256').update(token).digest('hex'),email,auth.generation(email),Date.now()+600000);
+  await visit('login.html');await page.evaluate(async x=>{await LocalState.activate(x.email,x.token,x.generation);Store.set({onboarded:true});await LocalState.flush();},{email,token,generation:auth.generation(email)});
+  await visit('wardrobe.html');
   assert.equal(await page.evaluate(()=>wardrobeItems().length),0);
   assert.equal(await page.evaluate(()=>selectableItems().length),6);assert.equal(await page.locator('#itemGrid .preset-badge').count(),6);assert.deepEqual(await page.evaluate(()=>Store.get().wardrobe),[]);
   await page.screenshot({path:'artifacts/product/wardrobe-presets.png'});await page.locator('#sourceFilter').selectOption('mine');assert.equal(await page.locator('[data-view]').count(),0);await page.locator('#sourceFilter').selectOption('built-in');assert.equal(await page.locator('[data-view]').count(),6);
@@ -26,7 +29,7 @@ const app=require('../server/server');
   await page.locator('#btnSaveOutfit').click();await page.locator('.product-dialog input[name=name]').fill('周一通勤');await page.locator('.product-dialog button.btn-primary').click();await page.waitForFunction(()=>Store.get().customOutfits.length===1);
   await page.locator('#btnFav').click();await page.evaluate(()=>LocalState.flush());
   await visit('home.html');assert.equal(await page.locator('.ocard').count(),1);assert.equal(await page.evaluate(()=>Store.get().favorites.length),1);await page.screenshot({path:'artifacts/product/outfits.png'});
-  await visit('tryon.html?item='+id);await page.locator('#btnGenerate').click();await page.waitForFunction(()=>Store.get().history.length===1);assert.equal(await page.evaluate(()=>Store.get().history[0].kind),'collage');
+  await visit('tryon.html?item='+id);assert.equal(await page.locator('#btnGenerate').isDisabled(),true);assert.equal(await page.evaluate(()=>Store.get().history.length),0);assert.equal(aiCalls,0);
   await page.screenshot({path:'artifacts/product/tryon.png'});
   await visit('wardrobe.html');await page.locator('[data-del]').first().click();await page.locator('#btnDelOk').click();await page.evaluate(()=>LocalState.flush());await page.reload();await ready();assert.equal(await page.evaluate(()=>wardrobeItems().length),0);
   await visit('home.html');await page.locator('[data-open]').click();await page.waitForURL('**/outfit-detail.html?*');await ready();assert.match(await page.locator('#hero').innerText(),/移除/);assert.equal(await page.evaluate(()=>Store.get().customOutfits.length),1);
@@ -35,6 +38,6 @@ const app=require('../server/server');
   const second=await page.evaluate(()=>PRESET_GARMENT_IDS[1]),third=await page.evaluate(()=>PRESET_GARMENT_IDS[2]);await page.evaluate(async ids=>{Store.set({customOutfits:[...Store.get().customOutfits,{id:'o_partial',name:'部分缺失',items:ids,scene:'日常'}]});await LocalState.flush();},[second,third]);await visit('outfit-detail.html?id=o_partial');await page.evaluate(async id=>{Store.set({deletedItems:[...Store.get().deletedItems,id]});await LocalState.flush();window.dispatchEvent(new Event('data-synced'));},second);assert.match(await page.locator('#missingItems').innerText(),/1 件/);assert.equal(await page.locator('#pieces .piece').count(),1);await page.locator('#pieces .piece').click();await page.locator('[data-s]').first().click();const selected=await page.locator('[data-s].on').getAttribute('data-s');await page.evaluate(()=>window.dispatchEvent(new Event('data-synced')));assert.equal(await page.locator('[data-s].on').getAttribute('data-s'),selected);await page.evaluate(async()=>{Store.set({customItems:[...Store.get().customItems,{id:'c_swap_extra',name:'新增鞋子',cat:'鞋子'}]});await LocalState.flush();window.dispatchEvent(new Event('data-synced'));});assert.equal(await page.locator('[data-s].on').getAttribute('data-s'),selected);await page.evaluate(async id=>{Store.set({deletedItems:[...Store.get().deletedItems,id]});await LocalState.flush();window.dispatchEvent(new Event('data-synced'));},selected);assert.equal(await page.locator('[data-s].on').count(),0);await page.locator('#btnSwapOk').click();assert.match(await page.locator('.toast').last().innerText(),/可用/);
   await visit('tryon.html?item='+third);await page.evaluate(async id=>{Store.set({deletedItems:[...Store.get().deletedItems,id]});await LocalState.flush();window.dispatchEvent(new Event('data-synced'));},third);assert.equal(await page.locator('[data-i="'+third+'"]').count(),0);assert.equal(await page.evaluate(()=>Store.get().outfitDraft.items.length),0);assert.equal(aiCalls,0);
   for(const w of [360,430,768,1440]){await page.setViewportSize({width:w,height:900});for(const p of ['home.html','wardrobe.html','add-clothes.html','tryon.html','profile.html']){await visit(p);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),p+' '+w);}}
-  assert.deepEqual(errors,[]);console.log('PASS: six labeled presets, owned/preset filtering, candidate pools, hidden preset persistence, manual add/edit, zero automatic AI, saved custom outfit/favorite, explicit demo image, missing-item recovery, responsive pages');
+  assert.deepEqual(errors,[]);console.log('PASS: six labeled presets, owned/preset filtering, candidate pools, hidden preset persistence, manual add/edit, zero automatic AI, saved custom outfit/favorite, unavailable AI disabled state, missing-item recovery, responsive pages');
  }finally{await browser.close();await new Promise(r=>server.close(r));require('../server/database').db.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

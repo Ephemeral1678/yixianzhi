@@ -1,5 +1,88 @@
 # 最近验证记录
 
+## 1.7.0 纯次数包计费 · 2026-12-15
+
+- 取消月付周期、续费排队、到期和月份计算；套餐配置去掉 `months`，保留 15/29/49 元对应 50/120/300 次。
+- 订阅记录改为永久次数包：支付确认后立即叠加到余额，不随月份过期；扣次使用统一钱包，次数用尽返回 `MEMBERSHIP_LIMIT` 并提示购买，再次购买立即恢复。
+- 会员中心、规则、额度说明、个人页余额和文档更新为次数包语义。
+- 验证：`node --test tests/*.test.cjs` 71/71 通过（计费测试改为验证长期有效、叠加、次数用尽阻止与日账单不发权益）；`test:production`、`test:product`、`test:membership`、`test:journeys`、`test:studio`、`test:sync`、`test:release` 全部通过；网页资源已重建。
+
+## 1.7.0 AI 预算与次数提示一致 · 2026-12-15
+
+- 供应商预算按北京时间日期计日；`/api/membership` 与 `/api/orders` 返回 `ai` 可用状态；任务开始和重试前调用 `requireBudget` 预检，预算不足时直接返回“今日 AI 服务已达上限，请明天再试”，不创建失败任务。
+- 客户端会员入口与会员中心在 AI 服务不可用时显示原因而不是只显示剩余次数；试穿页恢复为 1.8 秒 toast，任务中心继续展示完整失败原因。
+- 本地 `server/.env` 预算调整为 `AI_GLOBAL_DAILY_MICRO_USD=50000000`、`AI_USER_DAILY_MICRO_USD=20000000`（单次预留仍为 500000）。
+- 验证：`node --test tests/*.test.cjs` 71/71 通过（新增预算预检单测）；`test:production`、`test:product`、`test:membership`、`test:journeys`、`test:studio`、`test:sync`、`test:release` 全部通过；网页资源已重建。
+
+## 1.7.0 登录状态自动恢复 · 2026-12-15
+
+- 后端新增 `GET /api/auth/session`，校验 Bearer 令牌并返回邮箱与 generation；令牌无效返回 401。
+- 登录页加载时若本机存有账号邮箱和令牌，先显示“正在恢复登录…”，校验成功后直接跳转首页/引导；401 时清除本机令牌，网络异常时保留令牌停留在登录页。
+- 验证：`tests/api.test.cjs` 新增 session 校验（有效 200、无令牌/无效令牌 401）；`test:membership` 新增登录页自动跳转 home.html 断言并通过；网页资源已重建。
+
+## 1.7.0 去背景透明校验与等待锁 · 2026-12-15
+
+- 百炼去背景提示词改为要求真实 Alpha 透明通道并明确禁止棋盘格/马赛克背景；新增 [cutout-quality.js](../../server/ai/cutout-quality.js)，服务端校验透明像素占比（≥5%）和边界透明比例（≥70%），假透明棋盘格结果被拒绝并记为失败，不写回衣物。
+- 衣物预览等待去背景时锁定预览内所有按钮，阻止 ESC/点遮罩/Android 返回关闭；服务端持久任务不受离页影响。
+- 单测：`node --test tests/*.test.cjs` 69/69 通过（新增棋盘格假透明样本拒绝断言）。
+- 真实联调（已授权，1 次 `qwen-image-2.1-pro` 去背景，项目素材）：任务完成并写回衍生图，原图 800×706，透明像素占比 55.2%，边界透明比例 100%，不再出现棋盘格像素。
+
+## 1.7.0 定位天气选搭 · 2026-12-15
+
+首页与试穿页通过 `navigator.geolocation`（Android WebView 由 Capacitor 权限桥处理，Manifest 已声明 COARSE/FINE_LOCATION）读取设备位置，经纬度保留两位小数发送 `/api/weather?lat=&lon=`；服务端按取整坐标缓存并向 MET Norway 查询预报，自动填入当日/次日温度用于规则选搭、“选一套”和 AI 推荐。天气弹窗不再有手动温度与城市选择，定位失败或天气不可用时提示暂不可用并只按场景搭配。前端新增 [weather.js](../../js/weather.js)，后端扩展 [weather.js](../../server/weather.js) 与 `/api/weather`。
+
+| 检查 | 结果 |
+|---|---|
+| tests/weather.test.cjs | 通过。坐标范围校验、两位小数取整、上游 URL 与缓存复用、WEATHER_CONTACT 关闭时返回 503 |
+| node --test tests/*.test.cjs | 69/69 通过（含新增 2 项天气测试与 1 项 SMTP 测试） |
+| test:studio | 通过。浏览器定位替身（39.9,116.4）自动显示 9° 当地天气，明天取预报温度 8° 触发外套提示；弹窗无温度输入和城市选择 |
+| test:journeys / test:product / test:membership / test:sync / test:release / test:production | 全部通过 |
+| 真实 MET Norway 查询 | 通过。以 `WEATHER_CONTACT` 配置的联系方式和取整坐标（39.9,116.4）查询返回 60 条预报 |
+| 真实定位与真机 | 未执行。Android 权限弹窗、WebView 定位回调与真机实际城市天气需打包后真机验收 |
+
+## 1.7.0 SMTP 邮箱登录 · 2026-12-15
+
+[mail.js](../../server/mail.js) 增加 SMTP 发信通道：TLS 直连（默认 465）、`AUTH LOGIN`、UTF-8 Base64 编码主题与 HTML 正文；SMTP 配置优先于 DirectMail，未配置时保持 503。部署者在本地 `server/.env` 配置 SMTP（不进 Git）；QQ 邮箱使用授权码作为密码。
+
+| 检查 | 结果 |
+|---|---|
+| tests/mail.test.cjs | 通过。本地假 SMTP 服务校验 EHLO、AUTH LOGIN 凭据编码、MAIL FROM/RCPT TO、DATA 正文解码出验证码与“衣先知登录验证码”标题，报文不含明文授权码 |
+| node --test tests/*.test.cjs | 67/67 通过（其余 66 项回归通过） |
+| 真实 SMTP 发信 | 通过。使用本地 `server/.env` 的 QQ 邮箱配置向授权测试邮箱发送 1 封验证码邮件成功（SMTP_SEND_OK），未记录密钥或正文到日志 |
+
+**未验收** 接收端实际收件与垃圾箱判定、连续发送限流、其他 SMTP 服务商兼容性、Android 真机登录流程。
+
+## 1.7.0 去本地演示与服务连接 · 2026-12-15
+
+删除前端与后端的本地演示、演示验证码、演示拼贴、演示 AI 分支、重置演示数据以及「服务连接与同步」页面和入口；客户端地址固定为构建配置（调试可用 `APP_API_ORIGIN`），AI 能力全部来自服务端配置，连接或配置异常时直接显示对应能力暂不可用。示例搭配、预设衣物与预设模特保留；「我的」页精简为单一会员中心入口，订单、余额与额度说明在会员中心内查看，去除蓝色下划线链接样式。
+
+| 检查 | 结果 |
+|---|---|
+| node --test tests/*.test.cjs | 66/66 通过。接口与 v2 测试改用消息替身与本地 adapter 替身，不再依赖演示登录码或演示 AI；删除演示守卫用例；本地与内置 AI 测试回归通过 |
+| test:production | 通过。正式构建固定 HTTPS、无演示/服务连接入口、无重置演示数据与测试版字样、缺邮件配置返回 503 |
+| test:product | 通过。预设、示例搭配入口、手动增改、零自动 AI、AI 未配置禁用态、响应式 |
+| test:membership | 通过。会员中心、订单、规则、资料页、试穿页与运营查询 |
+| test:journeys / test:studio / test:sync | 通过。日常与网购试搭、画布与短屏、同步与账号隔离；连接页相关步骤改为登录页，备份改用直接调用 |
+| test:release | 通过。本地 adapter 替身完成推荐与试穿、零自动外部 AI、流式备份与截断保护、账号隔离 |
+
+**未验收** 真实 Android 真机与正式签名、真实支付与商户、真实模型质量与账单、Docker 公网部署。调试 APK 未重新打包。
+
+## 1.7.0 内置 AI 供应商 · 2026-12-15
+
+新增 `AI_IMAGE_PROVIDER=builtin` 服务端供应商层：阿里云百炼负责 INSPECT、TRYON、RECOMMEND、VALIDATE 和 CUTOUT（`qwen-image-2.1-pro`），百度智能云智能抠图作为未配置百炼去背景模型时的兜底。密钥和模型只写入本地 `server/.env`（不进 Git、不进 APK、不出现在客户端），用户侧无需配置。测试使用拦截式 fetch 替身，没有向真实供应商发起请求。
+
+| 检查 | 结果 |
+|---|---|
+| node --test tests/*.test.cjs | 67/67 通过。新增 builtin-ai.test.cjs 9 项：能力与预算判定、百炼检查信封与预算记录、合并试穿检查与生图、3 件衣物参考板折叠、百度 token 换取与 rgba 抠图、尺寸还原、透明校验、token 缓存、推荐与质检走百炼、百炼去背景路由。原有 58 项回归通过 |
+| test:production | 通过。正式配置隔离、固定 HTTPS 与调试入口隔离未受影响 |
+| test:membership | 通过。OpenRouter 替身路径和会员页面回归通过 |
+| test:release | 通过。远程零自动 AI、备份与恢复回归通过；realProviderCalls 0 |
+| 配置加载检查 | 通过。`server/.env` 加载后 capabilities 的 INSPECT/CUTOUT/TRYON 为 available，RECOMMEND/VALIDATE 已配置，`connectionVerified:false` |
+| 真实供应商小额联调（已授权，2026-12-15） | 阿里云百炼：`qwen-3-plus` 不在业务空间模型列表（404 model_not_found），改用 `qwen3.5-plus` 后检查/推荐/质检成功；`qwen-image-3.0-pro` 试穿成功生成 2176×1920 JPEG 并落库；`qwen-image-2.1-pro` 去背景返回透明 PNG，服务端按原图 800×706 还原、透明通道有效并写回衍生图，原图保留。期间修复内置 adapter 版本超过 100 字符导致去背景写回校验失败的问题，版本改为固定长度 SHA-256 摘要。百度：密钥换 access_token 成功，但智能抠图 segment 返回 `error_code:6 No permission to access data`，已不作为当前去背景通道 |
+| 真实账单 | 未核对。仅发生了上述少量调用（含首次模型名错误探测与一次因版本长度失败的调用），以供应商控制台账单为准 |
+
+**未验收** 真实账单核对、Android 真机与正式签名、其他模型/图片上的去背景质量。百度兜底通道未通过权限验证，需在百度应用勾选/开通「智能抠图」后才可用。真实联调使用项目素材与临时账号，结果不代表模型语义质量或生产效果验收；真实用户数据与公网部署未验证。另：修改了 help.html 的第三方服务说明并重新生成网页资源，之前生成的 1.7.0 调试 APK 未重新打包。
+
 ## 1.7.0 第四轮 · 2026-12-13
 
 测试使用临时 SQLite、合成账号与服务替身。没有调用真实付费模型，也没有发起真实支付。

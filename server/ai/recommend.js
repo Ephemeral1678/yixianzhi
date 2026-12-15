@@ -75,12 +75,13 @@ module.exports = async function recommend(req) {
   if (!wardrobe.length) return { items: [] };
   const around = req.around || null;
 
-  if (!OPENROUTER_API_KEY) return { ...ruleMatch(wardrobe, around), mock: true };
+  const builtin = process.env.AI_IMAGE_PROVIDER === 'builtin';
 
   try {
-    const text = await chat(MODELS.recommend, [
-      { role: "user", content: recommendPrompt(wardrobe, around)+'\n用户选择的穿搭条件：'+JSON.stringify(req.context||{}) },
-    ], { timeoutMs: 30000 });
+    const messages=[{ role: "user", content: recommendPrompt(wardrobe, around)+'\n用户选择的穿搭条件：'+JSON.stringify(req.context||{}) }];
+    const text = builtin
+      ? await require('./aliyun').chat(require('./aliyun').modelFor('RECOMMEND'), messages, { timeoutMs: 30000 })
+      : await chat(MODELS.recommend, messages, { timeoutMs: 30000 });
     const r = parseJson(text);
 
     /* 校验模型输出：id 必须存在；围绕单品必须包含；分类组合必须成套 */

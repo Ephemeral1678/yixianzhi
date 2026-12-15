@@ -6,7 +6,7 @@ async function one(owner,id,index){let m=owned(owner,id),t=m.targets[index];if(t
  control.assertCurrent();t.state='running';save(id,m);
  try{const ref=store.get(key(id)+':img');if(!ref)throw fail('原照片已过期，请重新选择',410);
   const imageInput=media.inflate(owner,ref);
-  const result=require('./auth').demo?{item:{image:imageInput,category:'上衣',name:'演示衣物'}}:await segment.segmentOne({image:imageInput,target:t,strict:true,flatImage:t.flat?media.inflate(owner,t.flat):null,onFlat:async data=>{control.assertCurrent();const flat=media.upload(owner,data);transaction(()=>{control.assertCurrent();const current=owned(owner,id);current.targets[index].flat=flat;save(id,current);const input=db.prepare('SELECT data FROM operation_inputs WHERE id=?').get(id);if(input){const saved=JSON.parse(input.data);saved.stages=current.targets.map(x=>x.flat).filter(Boolean);db.prepare('UPDATE operation_inputs SET data=? WHERE id=?').run(JSON.stringify(saved),id);}});}});control.assertCurrent();
+  const result=await segment.segmentOne({image:imageInput,target:t,strict:true,flatImage:t.flat?media.inflate(owner,t.flat):null,onFlat:async data=>{control.assertCurrent();const flat=media.upload(owner,data);transaction(()=>{control.assertCurrent();const current=owned(owner,id);current.targets[index].flat=flat;save(id,current);const input=db.prepare('SELECT data FROM operation_inputs WHERE id=?').get(id);if(input){const saved=JSON.parse(input.data);saved.stages=current.targets.map(x=>x.flat).filter(Boolean);db.prepare('UPDATE operation_inputs SET data=? WHERE id=?').run(JSON.stringify(saved),id);}});}});control.assertCurrent();
   const image=media.upload(owner,result.item.image),item={...result.item,image,id:'c_'+id+'_'+index,sourceJob:id};
   const garment={id:item.id,name:String(item.name||'我的衣物').slice(0,80),cat:item.category||'上衣',scene:item.labels?.['适用场景']||'日常',dataUrl:image,ph:'tee',labels:item.labels||null,source:'ai',sourceJob:id,createdAt:Date.now(),updatedAt:Date.now()};
   transaction(()=>{control.assertCurrent();sync.generated(owner,{kind:'customItems',id:garment.id,data:garment});store.set(key(id)+':item:'+index,item);m=owned(owner,id);m.targets[index].state='done';save(id,m);});
@@ -14,7 +14,7 @@ async function one(owner,id,index){let m=owned(owner,id),t=m.targets[index];if(t
 }
 async function processJob(owner,id){let m=owned(owner,id);
  try{
-  if(!m.targets.length){const ref=store.get(key(id)+':img');if(!ref)throw fail('原照片已过期，请重新选择',410);const {items}=require('./auth').demo?{items:[{category:'上衣',description:'演示衣物'}]}:await segment.detect({image:media.inflate(owner,ref)});control.assertCurrent();m.targets=items.slice(0,3).map(t=>({...t,state:'pending'}));m.status='running';save(id,m);}
+  if(!m.targets.length){const ref=store.get(key(id)+':img');if(!ref)throw fail('原照片已过期，请重新选择',410);const {items}=await segment.detect({image:media.inflate(owner,ref)});control.assertCurrent();m.targets=items.slice(0,3).map(t=>({...t,state:'pending'}));m.status='running';save(id,m);}
   let last;for(let i=0;i<m.targets.length;i++){try{await one(owner,id,i);}catch(e){last=e;if(e.control)break;}}
   control.assertCurrent();m=owned(owner,id);m.status='done';save(id,m);if(last)throw last;return {jobId:id};
  }catch(e){control.assertCurrent();m=owned(owner,id);m.status=m.targets.length?'done':'error';m.error=e.control?e.message:'处理未完成，请主动重试';save(id,m);throw e;}
