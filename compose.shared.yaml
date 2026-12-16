@@ -1,0 +1,46 @@
+# Standalone deployment behind a host proxy or an SSH tunnel.
+# docker compose -f compose.shared.yaml up -d --build
+name: yixianzhi
+services:
+  yixianzhi:
+    image: yixianzhi:1.7.0
+    build: .
+    restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 768m
+    logging:
+      driver: local
+    env_file: ./server/.env
+    environment:
+      NODE_ENV: production
+      PORT: "8394"
+      DATA_DIR: /app/server/data
+    ports:
+      - "127.0.0.1:18394:8394"
+    volumes:
+      - yixianzhi_data:/app/server/data
+  backups:
+    # Enable with --profile backups after planning disk space and retention.
+    profiles: [backups]
+    image: yixianzhi:1.7.0
+    restart: unless-stopped
+    command: ["node","scripts/backup.cjs","schedule"]
+    healthcheck:
+      disable: true
+    cpus: 0.25
+    mem_limit: 256m
+    logging:
+      driver: local
+    environment:
+      BACKUP_DIR: /app/backups
+      BACKUP_HOURS: "24"
+    volumes:
+      - yixianzhi_data:/app/server/data:ro
+      - snapshots:/app/backups
+    depends_on:
+      yixianzhi:
+        condition: service_healthy
+    network_mode: none
+volumes:
+  yixianzhi_data:
+  snapshots:
