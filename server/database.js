@@ -29,7 +29,7 @@ function ensureUser(email) {
   db.prepare('INSERT INTO users VALUES(?,?,?) ON CONFLICT(email) DO UPDATE SET last_login_at=excluded.last_login_at').run(email,now,now);
 }
 const version=db.prepare('PRAGMA user_version').get().user_version;
-if(version>4) throw new Error('数据库版本较新，请使用匹配的服务版本');
+if(version>6) throw new Error('数据库版本较新，请使用匹配的服务版本');
 if(version<2) transaction(()=>{
  db.exec(`CREATE TABLE IF NOT EXISTS consents(owner TEXT NOT NULL REFERENCES users(email),purpose TEXT NOT NULL,version INTEGER NOT NULL,granted INTEGER NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(owner,purpose));
  CREATE TABLE IF NOT EXISTS ai_operations(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES users(email),kind TEXT NOT NULL,fingerprint TEXT NOT NULL,status TEXT NOT NULL,result TEXT,error TEXT,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,cycle INTEGER NOT NULL DEFAULT 1,UNIQUE(owner,kind,fingerprint));
@@ -56,4 +56,6 @@ if(version<4) transaction(()=>{
  INSERT INTO account_generation(id) SELECT coalesce(max(generation),0) FROM accounts;
  PRAGMA user_version=4;`);
 });
+if(version<5) transaction(()=>db.exec(fs.readFileSync(path.join(__dirname,'billing.sql'),'utf8')));
+if(version<6) transaction(()=>db.exec(fs.readFileSync(path.join(__dirname,'studio.sql'),'utf8')));
 module.exports = { db, dataDir, transaction, ensureUser };

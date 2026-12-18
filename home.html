@@ -43,7 +43,7 @@
 <script src="js/build-config.js"></script>
 <script src="js/runtime.js"></script>
 <script src="js/wardrobe-model.js"></script><script src="js/entities.js"></script><script src="js/media-cache.js"></script><script src="js/consent.js"></script><script src="js/persistence.js"></script><script src="js/backup.js"></script>
-</head>
+<link rel="stylesheet" href="css/daily.css"></head>
 <body data-page="home">
 <div class="app">
 
@@ -51,9 +51,12 @@
     <div class="rise"><div class="brand">衣先<em>知</em></div></div><a class="head-mark" href="create-model.html" aria-label="我的试衣照片"><span data-icon="user"></span></a>
   </div>
 
-  <div class="sec-head rise d1">
-    <span class="section-title">我的穿搭</span>
-  </div>
+  <section class="daily">
+    <div class="day-heading"><h1 id="todayTitle">今天穿什么</h1><button id="weatherOpen"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="5" fill="#fff958"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg><span id="weatherLabel">获取天气…</span><span data-icon="chevron-down"></span></button></div>
+    <div id="mixScene" aria-label="搭配场景"></div>
+    <div class="lookbook"><div class="day-stamp"><a id="mixSource" href="wardrobe.html"></a><span id="dayCounter"></span></div><div id="dayImages"></div><p id="dayNote" aria-live="polite"></p><div class="day-actions"><button id="nextSet"><span data-icon="arrows-shuffle"></span>换一套</button><button id="useSet">去搭配<span data-icon="arrow-up-right"></span></button></div></div>
+  </section>
+  <dialog id="weatherDialog" class="product-dialog"><form><h2>按天气搭配</h2><label>哪一天<select name="day"><option value="today">今天</option><option value="tomorrow">明天</option></select></label><p id="weatherHint" role="status"></p><div class="product-actions"><button type="button" id="relocateWeather" class="btn btn-ghost">重新定位</button><button type="button" id="closeWeather" class="btn btn-ghost">取消</button><button id="applyWeather" class="btn btn-primary">选搭</button></div></form></dialog>
 
   <div class="product-actions home-modes"><button class="btn btn-primary" id="showMine">我的穿搭</button><button class="btn btn-ghost" id="showExamples">示例搭配</button><a class="btn btn-ghost" href="tryon.html">＋ 新建</a></div>
   <div class="chips rise d1" id="sceneChips" style="padding-bottom:14px"></div>
@@ -65,7 +68,7 @@
 
 
 
-<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/pages/home.js"]</script>
+<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/daily.js","js/pages/home.js"]</script>
 <script src="js/bootstrap.js" defer></script>
 </body>
 </html>

@@ -2,12 +2,12 @@
   try {
     await LocalState.open();
     const scripts=JSON.parse(document.getElementById('page-scripts').textContent);
-    scripts.splice(scripts.indexOf('js/app.js')+1,0,'js/product.js');
+    scripts.splice(scripts.indexOf('js/app.js')+1,0,'js/product.js','js/membership.js','js/weather.js');
     for(const src of scripts) await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('资源加载失败：'+src));document.body.append(s);});
     window.APP_READY = true;
     window.dispatchEvent(new Event('app-ready'));
     CloudSync.schedule();
-    if(!AppAPI.demo && Store.get().account?.token) {
+    if(Store.get().account?.token) {
       const epoch=LocalState.epoch,key=LocalState.key;
       AppAPI.request('/api/segment/jobs').then(r=>r.ok?r.json():null).then(data=>{
         if(!data||LocalState.locked||epoch!==LocalState.epoch||key!==LocalState.key)return;

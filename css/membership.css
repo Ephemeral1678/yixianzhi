@@ -1,0 +1,38 @@
+.member {max-width:620px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 20px calc(120px + env(safe-area-inset-bottom));color:#1d1d1d;background:white}
+.member header,.member nav,.checkout-head,.order-top,.paybar,.plan {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.member h1 {font-size:22px;letter-spacing:-.4px}
+.member header a,.member header button,.member nav a {font-size:14px;padding:14px 0;color:inherit}
+.member header button {font-size:28px;width:44px;text-align:left}
+.member .account-card {background:#202020;color:#fff;padding:22px;border-radius:22px;margin:18px 0 4px}
+.member h2 {font-size:19px;margin:12px 0}
+.member .account-card h2 {margin:0 0 8px;color:#fff958}
+.member p,.member small {font-size:14px;line-height:1.65;color:#656565;overflow-wrap:anywhere}
+.member .account-card p {color:#eee;font-size:13px}
+.member nav {justify-content:flex-start;gap:24px;margin-bottom:20px;border-bottom:1px solid #eee}
+.member nav [aria-current] {font-weight:700;box-shadow:inset 0 -3px #1d1d1d}
+.member .plan {width:100%;padding:20px 15px;border:2px solid #f2f2f2;border-radius:18px;margin:12px 0;text-align:left;background:#fff}
+.member .plan[aria-pressed=true] {border-color:#222;background:#fffde2}
+.member b,.member strong {font-size:17px}
+.member .plan strong {font-size:24px}
+.member .plan small {display:block;margin-top:5px}
+.member .order {border-bottom:1px solid #eee;padding:18px 0}
+.member .order p {margin:8px 0}
+.member .order button {margin-right:8px}
+.member .paybar {position:fixed;bottom:0;left:50%;transform:translateX(-50%);background:white;padding:14px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #eee;width:min(100%,620px);z-index:4}
+.member [hidden]{display:none!important}
+.member .paybar button {min-width:52%}
+.member .btn {min-height:48px;border-radius:24px;color:#191919}
+.member .btn-primary {background:#fff958}
+.member button:disabled{opacity:.5}
+.member dialog {position:fixed;inset:auto 0 0;width:min(100%,620px);max-width:100%;margin:0 auto;border:0;border-radius:26px 26px 0 0;padding:20px 22px calc(22px + env(safe-area-inset-bottom));background:white}
+.member dialog[open] {animation:cashier .22s ease-out}
+.member dialog::backdrop {background:#0006}
+@keyframes cashier {from {transform:translateY(100%)}}
+.member dialog label {display:flex;align-items:center;gap:16px;min-height:62px;border-bottom:1px solid #eee}
+.member dialog input {width:22px;height:22px;accent-color:#222}
+.member dialog button {min-height:44px;min-width:44px}
+.member dialog .btn {width:100%;margin-top:18px}
+.member #notice {color:#963811}
+.member article h3 {font-size:16px;margin:18px 0 6px}
+
+.member a{text-decoration:none}.member header button,.member #dismiss{background:none;border:0;color:inherit}.member .btn,.member button{cursor:pointer;font:inherit}.member .btn{font-weight:600;display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;border:0;background:#eee}.member .btn-primary{background:#fff958}.member .btn-block{width:100%}.member .paybar{box-sizing:border-box}.member dialog{box-sizing:border-box}.member .account-card p{margin:6px 0 0}

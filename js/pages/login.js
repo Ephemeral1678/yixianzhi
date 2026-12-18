@@ -1,5 +1,3 @@
-  if (AppAPI.demo) document.querySelector('.login-tip').textContent = '本地演示：资料保存在本机，未开启真实 AI';
-
   renderStatusbar();
 
   const isEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
@@ -9,11 +7,9 @@
     return true;
   }
 
-  /* 调后端；后端不在线（本地双击 HTML 打开）→ 抛 offline，走演示模式 */
   async function api(path, body) {
     let r;
     try {
-      if (AppAPI.demo) { if (path.endsWith("send-code")) return {devCode:"123456"}; return {token:""}; }
       r = await AppAPI.request(path, {
         method: "POST",
         /* X-Sid：把匿名会话号带给后端，login_success 埋点能绑定 会话↔邮箱（看板归因用） */
@@ -21,14 +17,12 @@
         body: JSON.stringify(body),
       });
     } catch {
-      const e = new Error("offline"); e.offline = true; throw e;
+      const e = new Error("网络异常，请稍后再试"); e.offline = true; throw e;
     }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || "请求失败，请稍后再试");
     return data;
   }
-
-  let demoMode = AppAPI.demo;   // 后端不在线时任意 6 位验证码可登录
 
   function refreshLoginBtn() {
     $("#btnLogin").disabled = !(isEmail($("#email").value.trim()) && /^\d{6}$/.test($("#code").value.trim()));
@@ -54,24 +48,11 @@
     const email = $("#email").value.trim();
     if (!isEmail(email)) { toast("请先输入正确的邮箱地址"); return; }
     try {
-      const data = await api("/api/auth/send-code", { email });
+      await api("/api/auth/send-code", { email });
       startCd();
-      if (data.devCode) {
-        /* 邮件服务未接入：验证码直发，自动填入方便演示 */
-        $("#code").value = data.devCode;
-        refreshLoginBtn();
-        savedToast(`演示验证码 ${data.devCode} 已自动填入`);
-      } else {
-        savedToast("验证码已发送到邮箱");
-      }
+      savedToast("验证码已发送到邮箱");
     } catch (e) {
-      if (e.offline && AppAPI.demo) {
-        demoMode = true;
-        startCd();
-        toast("后端未启动，演示模式：任意 6 位验证码可登录");
-      } else {
-        toast(e.message);
-      }
+      toast(e.message);
     }
   });
 
@@ -83,22 +64,49 @@
     const btn = $("#btnLogin");
     btn.disabled = true; btn.textContent = "登录中…";
     try {
-      let token = "", generation;
-      if (!demoMode) {
-        const data = await api("/api/auth/login", { email, code });
-        token = data.token; generation=data.generation;
-      }
-      /* 登录态写进账号资料：账号页展示邮箱，重置演示数据时一并登出 */
-      await LocalState.activate(email, token, generation);
+      const data = await api("/api/auth/login", { email, code });
+      await LocalState.activate(email, data.token, data.generation);
       /* 拉回该账号云端的轻量资料（换设备/清缓存后找回档案/收藏/衣橱选择） */
       await pullLightState();
       savedToast("登录成功");
       setTimeout(() => {
-        AppNav.go(Store.get().onboarded ? "home.html" : "onboarding.html");
+        AppNav.replace(Store.get().onboarded ? "home.html" : "onboarding.html");
       }, 500);
     } catch (e) {
       btn.textContent = "登录";
       refreshLoginBtn();
-      toast(e.offline ? "网络异常，请稍后再试" : e.message);
+      toast(e.message);
     }
   });
+
+  /* 已登录用户重新打开应用时，自动校验本机保存的会话并直接进入。 */
+  function setLoginBusy(busy) {
+    const email = $("#email"), code = $("#code"), send = $("#btnSend"), login = $("#btnLogin");
+    email.disabled = busy; code.disabled = busy;
+    send.disabled = busy || cd > 0;
+    if (busy) login.disabled = true; else refreshLoginBtn();
+  }
+  async function restoreSession() {
+    const acc = Store.get().account || {};
+    if (!acc.email || !acc.token) return;
+    const tip = document.querySelector(".login-tip");
+    const previous = tip ? tip.textContent : "";
+    if (tip) tip.textContent = "正在恢复登录…";
+    setLoginBusy(true);
+    try {
+      const r = await AppAPI.request("/api/auth/session", { method: "GET", signal: AbortSignal.timeout(8000) });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data.email === acc.email && acc.token) {
+        await pullLightState().catch(() => {});
+        AppNav.replace(Store.get().onboarded ? "home.html" : "onboarding.html");
+        return;
+      }
+      if (r.status === 401) {
+        Store.set({ account: { ...(Store.get().account || {}), token: "" } });
+        await LocalState.flush().catch(() => {});
+      }
+    } catch { /* 网络异常时保留本机会话，停留在登录页 */ }
+    if (tip) tip.textContent = previous;
+    setLoginBusy(false);
+  }
+  restoreSession();

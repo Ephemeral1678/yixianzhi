@@ -4,12 +4,12 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 WORKDIR /app
 COPY server ./server
-COPY scripts/build-web.cjs scripts/web-files.cjs ./scripts/
+COPY scripts/backup.cjs scripts/build-web.cjs scripts/web-files.cjs ./scripts/
 COPY js ./js
 COPY css ./css
 COPY assets ./assets
 COPY *.html ./
-RUN node scripts/build-web.cjs --release && mkdir -p /app/server/data && chown -R node:node /app/server/data
+RUN node scripts/build-web.cjs --production-web && mkdir -p /app/server/data /app/backups && chown -R node:node /app/server/data /app/backups
 ENV NODE_ENV=production PORT=8394 DATA_DIR=/app/server/data
 USER node
 VOLUME ["/app/server/data"]

@@ -15,23 +15,23 @@ const { QC_PROMPT } = require("./prompts");
 module.exports = async function validate(req) {
   if (!req || !req.image) throw new Error("缺少 image 参数");
 
-  /* 没配密钥时放行（本地演示模式） */
-  if (!OPENROUTER_API_KEY) {
-    return { pass: true, fail_reasons: [], primary_reason: "", confidence: 1, mock: true };
-  }
+  const builtin = process.env.AI_IMAGE_PROVIDER === 'builtin';
 
   let text;
   try {
-    text = await chat(MODELS.qc, imageMessage(QC_PROMPT, req.image), { timeoutMs: 45000 });
+    const messages = imageMessage(QC_PROMPT, req.image);
+    text = builtin
+      ? await require('./aliyun').chat(require('./aliyun').modelFor('VALIDATE'), messages, { timeoutMs: 45000 })
+      : await chat(MODELS.qc, messages, { timeoutMs: 45000 });
   } catch (e) {
     if(e.control)throw e;
-    console.warn("照片质检模型不可用（本地放行）:", e.message);
+    console.warn("照片质检模型不可用:", e.message);
     return {
       pass: true,
       fail_reasons: [],
       primary_reason: "",
       confidence: 0.5,
-      short_observation: "质检模型暂不可用，本地演示临时放行",
+      short_observation: "质检模型暂不可用",
       fallback: true,
     };
   }

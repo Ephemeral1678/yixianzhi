@@ -27,3 +27,10 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// Capacitor libraries should use the same installed toolchain as the application.
+subprojects { p ->
+    p.plugins.withId("com.android.library") {
+        p.android.buildToolsVersion "36.0.0"
+    }
+}

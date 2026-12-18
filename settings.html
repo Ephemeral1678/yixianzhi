@@ -25,6 +25,7 @@
     min-height: 54px; padding: 14px 18px;
     background: none; border: none; text-align: left;
     font-family: var(--font-body); font-size: 16px; color: var(--ink);
+    text-decoration: none;
     cursor: pointer;
   }
   .srow:active { background: var(--fill); }
@@ -78,7 +79,7 @@
 <div class="app">
 
   <div class="pagehead">
-    <button class="iconbtn" onclick="history.length > 1 ? AppNav.back() : AppNav.go('profile.html')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
+    <button class="iconbtn" onclick="AppNav.back('profile.html')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
     <span class="ptitle">设置</span>
     <span style="width:44px"></span>
   </div>
@@ -107,7 +108,6 @@
       <div id="fieldRows"></div>
     </div>
 
-    <div class="sgroup"><a class="srow" href="connection.html"><span class="sl">服务连接与同步</span><span>›</span></a></div>
     <!-- 关于与协议 -->
     <div class="sgroup rise d2">
       <button class="srow" onclick="openSheet('sheetAbout')">
@@ -120,14 +120,14 @@
         <span class="sl">评价应用</span><span class="sv"></span>
         <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
       </button>
-      <button class="srow" onclick="openSheet('sheetContact')">
+      <button class="srow" onclick="AppNav.go('help.html')">
         <svg class="ric" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="6.5" rx="2"/><rect x="17" y="13" width="4" height="6.5" rx="2"/></svg>
         <span class="sl">联系我们</span><span class="sv"></span>
         <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
       </button>
-      <button class="srow" onclick="openSheet('sheetTerms')">
+      <button class="srow" onclick="AppNav.go('help.html#terms')">
         <svg class="ric" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9.5 12h5M9.5 15.5h5"/></svg>
-        <span class="sl">衣先知服务条款</span><span class="sv"></span>
+        <span class="sl">用户协议与隐私政策</span><span class="sv"></span>
         <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
       </button>
       <div class="srow" style="cursor:default">
@@ -138,10 +138,6 @@
     </div>
 
     <div class="sgroup"><div class="srow"><span class="sl">分享使用统计</span><label class="switch"><input type="checkbox" id="swAnalytics" aria-label="分享使用统计"></label></div></div>
-    <!-- 重置演示数据 -->
-    <div class="sgroup rise d3">
-      <button class="srow" style="justify-content:center;color:var(--danger);font-weight:700" onclick="openModal('modalReset')">重置演示数据</button>
-    </div>
   </div>
 </div>
 
@@ -160,49 +156,8 @@
 <div class="sheet" id="sheetAbout">
   <div class="sheet-grab"></div>
   <div class="about-brand">衣先知</div>
-  <div class="about-ver">v1.5.1 · Android 测试版</div>
-  <p class="about-intro">整理衣橱，保存搭配；也可连接 AI 服务获取搭配建议和试穿图。</p>
-</div>
-
-<!-- 联系我们（占位邮箱，上线前替换为正式客服邮箱） -->
-<div class="sheet-mask" id="mask-sheetContact" onclick="closeSheet('sheetContact')"></div>
-<div class="sheet" id="sheetContact">
-  <div class="sheet-grab"></div>
-  <div class="sheet-title">联系我们
-    <button class="sheet-x" onclick="closeSheet('sheetContact')" aria-label="关闭"><span data-icon="x"></span></button>
-  </div>
-  <p style="text-align:center;font-size:15px;color:var(--ink-2);line-height:2;padding-bottom:8px">
-    暂未设置客服邮箱，请联系提供服务地址的人。
-  </p>
-</div>
-
-<!-- 服务条款（演示版占位文本，上线前替换为法务定稿） -->
-<div class="sheet-mask" id="mask-sheetTerms" onclick="closeSheet('sheetTerms')"></div>
-<div class="sheet" id="sheetTerms">
-  <div class="sheet-grab"></div>
-  <div class="sheet-title">衣先知服务条款
-    <button class="sheet-x" onclick="closeSheet('sheetTerms')" aria-label="关闭"><span data-icon="x"></span></button>
-  </div>
-  <div class="terms">
-    <p><b>1. 服务说明</b>　衣先知为你提供电子衣橱、AI 试穿与搭配推荐服务。当前版本为演示版，功能与条款以正式上线版本为准。</p>
-    <p><b>2. 你的内容</b>　你上传的照片与衣物图片仅用于生成试穿效果与搭配推荐，归你本人所有。</p>
-    <p><b>3. 数据存储</b>　未连接服务时资料保存在本机；连接并登录后，已同步资料可从你的服务器恢复。尚未同步的内容在卸载或清除数据后无法恢复。</p>
-    <p><b>4. AI 生成内容</b>　试穿效果图由 AI 模型生成，仅供参考，可能与实际穿着效果存在差异。</p>
-    <p><b>5. 合理使用</b>　请勿上传违法、侵权或含他人肖像且未经授权的图片。</p>
-    <p><b>6. 条款更新</b>　正式版上线时我们将发布完整的服务条款与隐私政策，并在应用内提示你确认。</p>
-  </div>
-</div>
-
-<!-- 重置演示数据确认 -->
-<div class="modal-mask" id="modalReset">
-  <div class="modal">
-    <h3>重置演示数据</h3>
-    <p>将清空本机演示中的衣物、收藏、试穿记录和上传照片。</p>
-    <div style="display:flex;gap:12px">
-      <button class="btn btn-ghost" style="flex:1" onclick="closeModal('modalReset')">取消</button>
-      <button class="btn btn-primary" style="flex:1" onclick="resetDemoData()">重置</button>
-    </div>
-  </div>
+  <div class="about-ver">v1.7.0</div>
+  <p class="about-intro">整理衣橱，保存搭配，使用 AI 获取搭配建议和试穿图。</p>
 </div>
 
 

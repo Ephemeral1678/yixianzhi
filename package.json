@@ -9,16 +9,20 @@
     "express": "^4.21.0",
     "sharp": "0.35.5"
   },
-  "version": "1.5.1",
+  "version": "1.7.0",
   "scripts": {
     "start": "node server/server.js",
     "build:web": "node scripts/build-web.cjs",
     "android:sync": "npm run build:web && cap sync android",
     "test": "node --test tests/*.test.cjs",
+    "test:production": "node scripts/check-production.cjs",
+    "test:membership": "node scripts/check-membership.cjs",
     "test:product": "node scripts/check-product.cjs",
     "test:sync": "node scripts/check-sync.cjs",
     "test:release": "node scripts/check-release.cjs",
-    "test:journeys": "node scripts/check-journeys.cjs"
+    "test:studio": "node scripts/check-studio.cjs",
+    "test:journeys": "node scripts/check-journeys.cjs",
+    "test:back": "node scripts/check-back.cjs"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.2",

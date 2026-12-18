@@ -58,13 +58,13 @@ const LocalState = window.LocalState = {
     this.record.state.account={...(this.record.state.account||{}),email,token};await this.persist();
     Store._cache=null;
   },
-  async erase(){await this.drain();await this.flush();this.locked=true;this.epoch++;CloudSync.reset();const key=this.key;
+  async erase(){await this.drain();await this.flush();this.locked=true;this.epoch++;CloudSync.reset();const key=this.key;localStorage.removeItem('yxz-pay:'+key);
     await new Promise((ok,no)=>{const tx=this.db.transaction(['snapshots','media'],'readwrite');for(const name of ['snapshots','media']){const r=tx.objectStore(name).openCursor();r.onsuccess=()=>{const c=r.result;if(c){if(c.key===key||String(c.key).startsWith(key+'|'))c.delete();c.continue();}};}tx.oncomplete=ok;tx.onerror=()=>no(tx.error);});
-    MediaCache.reset();localStorage.removeItem('yxz-active-account');location.replace('login.html');
+    MediaCache.reset();localStorage.removeItem('yxz-active-account');try{sessionStorage.removeItem('yxz-nav-stack');}catch{}location.replace('login.html');
   },
   async logout() {
     await this.drain();await this.flush();
-    if(!AppAPI.demo&&this.record.state.account?.token){const r=await AppAPI.request('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok&&r.status!==401)throw Error('退出失败，请重试');}
+    if(this.record.state.account?.token){const r=await AppAPI.request('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok&&r.status!==401)throw Error('退出失败，请重试');}
     this.epoch++;CloudSync.reset();
     if(this.record.state.account) this.record.state.account.token='';await this.persist();
     localStorage.removeItem('yxz-active-account');await AppNav.go('login.html',true);
@@ -72,6 +72,26 @@ const LocalState = window.LocalState = {
 };
 const AppNav = {
   navigating:false,
+  /* 顶层层级：底部 tab 主页面与登录/引导页，不保留返回栈 */
+  TOP:new Set(['home.html','wardrobe.html','history.html','profile.html','login.html','onboarding.html']),
+  /* 直接打开或栈为空时的返回落点 */
+  FALLBACK:{'account.html':'settings.html','add-clothes.html':'home.html','create-model.html':'profile.html','outfit-detail.html':'home.html','settings.html':'profile.html','tryon.html':'home.html','membership.html':'profile.html','help.html':'home.html'},
+  STACK_KEY:'yxz-nav-stack',
+  _exitAt:0,
+  _toastTimer:null,
+  _rel(url){const u=new URL(url,location.href);return (u.pathname.split('/').pop()||'home.html')+u.search;},
+  _file(url){return String(url).split(/[?#]/)[0];},
+  _current(){return this._rel(location.href);},
+  _read(){try{const v=JSON.parse(sessionStorage.getItem(this.STACK_KEY)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];}catch{return[];}},
+  _write(stack){try{sessionStorage.setItem(this.STACK_KEY,JSON.stringify(stack.slice(-50)));}catch{}},
+  _init(){const cur=this._current(),stack=this._read();if(stack[stack.length-1]!==cur)this._write([cur]);},
+  _notify(msg){
+    if(typeof toast==='function'){toast(msg);return;}
+    let el=document.querySelector('.toast');
+    if(!el){el=document.createElement('div');el.className='toast';document.body.append(el);}
+    el.textContent=msg;el.classList.add('show');
+    clearTimeout(this._toastTimer);this._toastTimer=setTimeout(()=>el.classList.remove('show'),1800);
+  },
   async leave(action) {
     if(LocalState.locked||this.navigating) return;
     this.navigating=true;
@@ -80,12 +100,40 @@ const AppNav = {
     try {await LocalState.flush();action();}
     catch(e) {this.navigating=false;LocalState.locked=false;toast('保存失败，已留在当前页。请重试保存或导出资料');showStorageRecovery();}
   },
-  go(url,replace=false) {return this.leave(()=>replace?location.replace(url):location.assign(url));},
+  go(url,replace=false) {return this.leave(()=>{
+    this._exitAt=0;
+    const target=this._rel(url),stack=this._read();
+    if(this.TOP.has(this._file(target))){this._write([target]);location.replace(url);return;}
+    if(replace||stack[stack.length-1]===target){
+      if(stack.length)stack[stack.length-1]=target;else stack.push(target);
+      this._write(stack);location.replace(url);return;
+    }
+    stack.push(target);this._write(stack);location.assign(url);
+  });},
   replace(url) {return this.go(url,true);},
-  back() {return this.leave(()=>history.length>1?history.back():location.assign('home.html'));},
+  back(fallback) {return this.leave(()=>{
+    this._exitAt=0;
+    const cur=this._current(),stack=this._read();
+    if(stack[stack.length-1]!==cur)this._write([cur]);
+    const list=this._read();
+    if(list.length>1){list.pop();this._write(list);history.back();return;}
+    const target=this._rel(fallback||this.FALLBACK[this._file(cur)]||'home.html');
+    this._write([target]);location.replace(target);
+  });},
   reload() {return this.leave(()=>location.reload());},
-  exit() {return this.leave(()=>window.Capacitor.registerPlugin('App').exitApp());}
+  exit() {return this.leave(()=>window.Capacitor.registerPlugin('App').exitApp());},
+  /* 系统返回键：按应用内页面栈返回；主界面/登录/引导页停留，双击退出 */
+  androidBack(){
+    if(this.navigating)return;
+    const cur=this._current(),file=this._file(cur),stack=this._read();
+    if(stack.length>1&&stack[stack.length-1]===cur){this.back();return;}
+    if(!this.TOP.has(file)&&this.FALLBACK[file]){this.back(this.FALLBACK[file]);return;}
+    const now=Date.now();
+    if(this._exitAt&&now-this._exitAt<=2000){this._exitAt=0;this.exit();return;}
+    this._exitAt=now;this._notify('再次点击将退出应用');
+  }
 };
+AppNav._init();
 document.addEventListener('click',e=>{
   const a=e.target.closest('a[href]'); if(!a||a.download||a.target==='_blank') return;
   const href=a.getAttribute('href'); if(!href||href.startsWith('#')||href.startsWith('javascript:')) return;

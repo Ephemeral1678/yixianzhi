@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>会员中心 · 衣先知</title><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/prototype.css">
+<script src="js/build-config.js"></script><script src="js/runtime.js"></script><script src="js/wardrobe-model.js"></script><script src="js/entities.js"></script><script src="js/media-cache.js"></script><script src="js/consent.js"></script><script src="js/persistence.js"></script><script src="js/backup.js"></script>
+<link rel="stylesheet" href="css/membership.css"><link rel="stylesheet" href="css/studio.css"></head>
+<body data-page="membership"><main class="member">
+<header><button id="goBack" aria-label="返回">‹</button><h1>会员中心</h1><a href="#rules">额度使用说明</a></header>
+<section class="account-card" id="accountCard" aria-live="polite"></section>
+<nav><a href="#plans" id="plansTab">套餐订阅</a><a href="#orders" id="ordersTab">我的订单</a><a href="#usage" id="usageTab">次数明细</a></nav>
+<p role="status" id="notice"></p>
+<section id="plans" hidden>
+<h2>选择套餐</h2><div id="options"></div>
+<p id="timing">购买后次数立即到账，长期有效，不自动扣款。</p>
+<div class="paybar" hidden><strong id="total"></strong><button id="buy" class="btn btn-primary">立即支付</button></div>
+</section>
+<section id="orders" hidden><h2>我的订单</h2><div id="orderRows"></div></section>
+<section id="usage" hidden><h2>次数明细</h2><div id="usageRows"></div><button id="moreUsage" class="btn btn-ghost" hidden>更早的记录</button><a href="history.html#tasks">查看 AI 任务 ›</a></section>
+<article id="rules" hidden>
+<h2>额度使用说明</h2>
+<h3>什么操作扣次数？</h3>
+<p>生成试穿图和 AI 推荐每成功一次各扣 1 次。任务处理中会先占用 1 次。失败或中断会释放占用，重试成功会重新计次。查看已有结果、直接复用结果、去背景、照片检查、画布调整和手动选搭都不扣次数。</p>
+<h3>试用期有多久？</h3>
+<p>从注册当天起连续 3 个自然日，每天可用 3 次。北京时间零点重置，不累计。试用结束后需购买次数才能继续生成和推荐。</p>
+<h3>购买次数</h3><p id="rates"></p>
+<p>次数购买后立即到账，长期有效，不过期。多次购买会直接累加，不限制月份，不自动续费、不自动扣款，无需取消。服务繁忙或达到每日安全限额时，请稍后再试。</p>
+<h3>次数用完</h3>
+<p>次数用完时生成试穿和 AI 推荐会暂停并提示购买次数，仍可查看已完成的结果、管理衣橱、同步和备份资料；再次购买后立即恢复。</p>
+<a class="btn btn-primary btn-block" href="#plans" style="margin-top:18px">查看套餐</a>
+</article>
+<dialog aria-labelledby="cashierTitle" id="cashier">
+<div class="checkout-head"><h2 id="cashierTitle">确认支付</h2><button id="dismiss" aria-label="关闭">✕</button></div>
+<b id="summary"></b><p id="cashTiming"></p>
+<label><input name="channel" value="wechat" type="radio">微信支付</label>
+<label><input name="channel" value="alipay" type="radio">支付宝</label>
+<p id="paymentHint" role="status"></p>
+<button id="confirmPay" class="btn btn-primary">确认支付</button>
+</dialog></main>
+<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/pages/membership.js"]</script>
+<script src="js/bootstrap.js" defer></script></body></html>

@@ -5,21 +5,6 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 function escapeHTML(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function safePh(value) { return /^[a-z]+$/.test(value || '') ? value : 'tee'; }
 
-/* 任意页面 URL 带 ?reset=1 → 清空演示数据回到全新状态 */
-if (new URLSearchParams(location.search).get("reset") === "1") {
-  localStorage.removeItem("aiwd-state");
-  AppNav.replace("login.html");
-}
-
-/* 重置演示数据（我的页设置入口调用） */
-async function resetDemoData() {
-  if(!AppAPI.demo) {toast('此操作仅适用于本地演示');return;}
-  await LocalState.backup('reset');
-  const account = Store.get().account;
-  Store._cache = Store.defaults(); Store.set({account});
-  await AppNav.go('home.html', true);
-}
-
 /* bfcache 恢复兜底（全站）：手机手势返回时页面连内存一起原样恢复，Store 的内存缓存
    还是离开前的旧快照，在它之上任何一次写回都会覆掉其他页面刚产生的数据（收藏/衣橱/历史）。
    默认整页刷新取最新状态；个别页面（试穿页）刷新会重复触发付费生成，
@@ -38,7 +23,7 @@ const Store = {
   _cache: null,
   defaults() {
     return {
-      dataVersion: 3, customOutfits: [],
+      dataVersion: 4, customOutfits: [],
       wardrobe: [],   // 衣橱里的单品 id（新用户=基础款）
       customItems: [],                   // 用户上传的单品 {id,name,cat,dataUrl}
       pendingSegments: [],
@@ -53,7 +38,7 @@ const Store = {
         height: "", size: "", bodyType: "",       // 造型档案（设置页收集，现阶段仅存储展示）
         budgetMin: "", budgetMax: "", styles: [], colorTypes: [],
       },
-      account: { nick: "", avatar: "", email: "" }, // 账号资料（本地演示，真鉴权接入前无服务端）
+      account: { nick: "", avatar: "", email: "" }, // 账号资料
       privacyOk: false,                              // 设置页「隐私协议授权」开关
       onboarded: false,
     };
@@ -62,7 +47,7 @@ const Store = {
     if (!this._cache) {
       try { this._cache = { ...this.defaults(), ...LocalState.record.state }; }
       catch { this._cache = this.defaults(); }
-      this._cache.dataVersion=3; this._cache.customItems=(this._cache.customItems||[]).map(WardrobeModel.normalize);
+      this._cache.dataVersion=4; this._cache.customItems=(this._cache.customItems||[]).map(WardrobeModel.normalize);
       /* 迁移：虚拟模特只保留默认款（高个/微胖/小个子已下线），用户上传的照片模特保留 */
       this._cache.models = this._cache.models.filter(m => m.dataUrl || m.id === "m1");
       if (!this._cache.models.find(m => m.id === "m1")) {
@@ -71,7 +56,7 @@ const Store = {
       if (!this._cache.models.find(m => m.id === this._cache.curModel)) {
         this._cache.curModel = "m1";
       }
-      /* 迁移：旧演示数据的单品/搭配 id 已随素材库更换，清掉失效引用 */
+      /* 迁移：旧数据的单品/搭配 id 已随素材库更换，清掉失效引用 */
       const validItem = new Set(ITEMS.map(i => i.id));
       this._cache.wardrobe = (this._cache.wardrobe || []).filter(id => validItem.has(id));
       if (!Array.isArray(this._cache.customOutfits)) this._cache.customOutfits = [];
@@ -105,8 +90,7 @@ const Track = {
   },
   send(event, props = {}) {
     try {
-      /* iframe 内不采集：index.html 总览页用 iframe 嵌了所有页面（桌面演示用），
-         不是真实访问，否则会给每页凭空造出一次 PV、污染漏斗 */
+      /* iframe 内不采集：不是真实访问，否则会给每页凭空造出一次 PV、污染漏斗 */
       if (window.top !== window.self) return;
       const s = Store.get();
       if (s.privacyOk !== true) return;              /* 用户关了隐私授权：不采集 */
@@ -422,7 +406,7 @@ async function buildSegmentItems(result) {
   return await Promise.all(list.map(async (d, i) => ({
     id: d.id || ("c" + Date.now() + "_" + i + Math.random().toString(36).slice(2, 5)),
     name: d.name || "我的单品",
-    cat: ["上衣", "下装", "鞋子", "连体裙"].includes(d.category) ? d.category : "上衣",
+    cat: WardrobeModel.categories.includes(d.category) ? d.category : "上衣",
     ph: "tee",
     /* 生成图入橱前裁白边+方形规整+压缩（trimToSquare） */
     dataUrl: (d.image||result.image)?.startsWith('media:')?(d.image||result.image):await trimToSquare(d.image||result.image),
@@ -472,7 +456,7 @@ async function pollSegmentJobs() {
       for (let i = 0; i < (r.targets || []).length; i++) {
         const t = r.targets[i];
         if (t.state === "done" && t.item && !landed.has(i)) {
-          if (!processed.has(t.item.id)) { if(AppAPI.demo)addItems.push(...await buildSegmentItems({items:[t.item]})); processed.add(t.item.id); }
+          if (!processed.has(t.item.id)) { processed.add(t.item.id); }
           landed.add(i);
           changed = true;
         }
@@ -502,7 +486,7 @@ async function pollSegmentJobs() {
         Track.send("item_confirm", { count: addItems.length });   /* 拆图成品入衣橱 */
       }
     }
-    if(changed&&!AppAPI.demo&&typeof CloudSync!=='undefined')CloudSync.schedule();
+    if(changed&&typeof CloudSync!=='undefined')CloudSync.schedule();
     /* 每轮都通知页面：进度卡需要感知 排队中→生成中 等状态推进 */
     window.dispatchEvent(new CustomEvent("segments-updated"));
   } finally {

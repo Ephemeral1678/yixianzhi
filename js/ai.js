@@ -10,20 +10,21 @@ const AI = {
     const key=LocalState.key,epoch=LocalState.epoch,current=()=>key===LocalState.key&&epoch===LocalState.epoch&&!LocalState.locked;await this.requireCapability(kind);if(!current())throw Error('账号已切换');await Consent.ensure();if(!current())throw Error('账号已切换');
     const encoded=await MediaCache.upload(input,current,{force:true});if(!current())throw Error('资料已切换');let op;
     try{op=await this.submit('/api/ai/operations',{kind,input:encoded});}
-    catch(e){if(!current())throw Error('账号已切换');if(e.code!=='AI_RETRY_REQUIRED'||!confirm('上次任务结果未确认。重试可能再次消耗额度，是否继续？'))throw e;op=await this.submit('/api/ai/operations',{kind,input:encoded,retry:true});}
-    if(!current())throw Error('账号已切换');const id=op.operationId;Store.set({pendingOperations:[...new Set([...(Store.get().pendingOperations||[]),id])]});await LocalState.flush();
+    catch(e){if(!current())throw Error('账号已切换');if(e.code!=='AI_RETRY_REQUIRED'||!confirm(['TRYON','RECOMMEND'].includes(kind)?'上次任务结果未确认。重试可能再次消耗额度，是否继续？':'重新处理会再次调用 AI，不扣会员次数。继续吗？'))throw e;op=await this.submit('/api/ai/operations',{kind,input:encoded,retry:true});}
+    if(!current())throw Error('账号已切换');const id=op.operationId;if(kind==='TRYON')window.dispatchEvent(new CustomEvent('tryon-accepted',{detail:id}));Store.set({pendingOperations:[...new Set([...(Store.get().pendingOperations||[]),id])]});await LocalState.flush();
     for(let i=0;i<240;i++){
       if(!current())throw Error('任务已提交，可在试穿记录中查看');
+      if(kind==='TRYON'&&op.stage)window.dispatchEvent(new CustomEvent('tryon-stage',{detail:op.stage}));
       if(op.status==='done'){if(op.deleted)throw Error('此结果已删除');await CloudSync.run({pull:true});if(!current())throw Error('账号已切换');return op;}
       if(['failed','unknown'].includes(op.status))throw Error(op.error||'任务未完成，请查看记录后决定是否重试');
       await new Promise(r=>setTimeout(r,1500));const r=await AppAPI.request('/api/ai/operations/'+encodeURIComponent(id));op=await r.json();if(!r.ok)throw Error(op.error||'任务查询失败');
     }throw Error('任务仍在处理，可稍后在试穿记录查看');
   },
-  async capabilities(){if(AppAPI.demo)return {TRYON:{available:false,reason:'本地模式仅支持搭配拼图'},CUTOUT:{available:false,reason:'本地模式未连接图片处理服务'},INSPECT:{available:false},RECOMMEND:{available:false}};
+  async capabilities(){
     try{const r=await AppAPI.request('/api/ai/capabilities');if(!r.ok)throw Error();return (await r.json()).capabilities;}catch{return Object.fromEntries(['TRYON','CUTOUT','INSPECT','RECOMMEND'].map(k=>[k,{available:false,reason:'AI 服务暂时无法连接'}]));}},
-  async requireCapability(kind){const guard=this.guard(),cap=(await this.capabilities())[kind];guard();if(!cap?.available)throw Error(cap?.reason||'此 AI 功能暂不可用');},
-  async inspect(image,purpose,target){const r=await this.operation('INSPECT',{image,purpose,target});if(r.inspection!=='passed')throw Error((r.inspection==='needs_selection'?'照片里有多件衣物或多个人，请换一张只拍一件衣服或一个人的照片。':'这张照片不适合继续处理。')+(r.reason||''));return r.operationId;},
-  async cutout(item){const guard=this.guard();await this.requireCapability('CUTOUT');guard();if(!confirm('先检查照片，再去背景；这两步都可能消耗额度。有可复用的检查结果时会直接使用；重新检查仍可能消耗额度。继续？'))throw Object.assign(Error('已取消'),{handled:true});
+  async requireCapability(kind){const guard=this.guard(),cap=(await this.capabilities())[kind];guard();if(!cap?.available)throw Error(kind==='TRYON'?'试穿服务暂不可用':cap?.reason||'此 AI 功能暂不可用');},
+  async inspect(image,purpose,target){const r=await this.operation('INSPECT',{image,purpose,target});if(r.inspection!=='passed'){const who=purpose==='person'?'试衣照片':('「'+target+'」衣物照片');const msg=r.inspection==='needs_selection'?who+'检查未通过：照片中有多件衣物或多个人物，请换一张只拍一件衣服或一个人的照片。':who+'检查未通过：'+(r.reason||'请换一张清晰完整的照片。');throw Error(msg);}return r.operationId;},
+  async cutout(item){const guard=this.guard();await this.requireCapability('CUTOUT');guard();if(!confirm('先检查照片，再去背景。这两步会调用 AI，不扣会员次数。继续？'))throw Object.assign(Error('已取消'),{handled:true});
     const key=LocalState.key,epoch=LocalState.epoch;await CloudSync.run();if(key!==LocalState.key||epoch!==LocalState.epoch||LocalState.locked)throw Error('账号已切换');
     const input={image:item.originalImage||item.dataUrl,purpose:'garment',target:item.cat,itemId:item.id};input.inspectionId=await this.inspect(input.image,'garment',item.cat);if(key!==LocalState.key||epoch!==LocalState.epoch||LocalState.locked)throw Error('账号已切换');return this.operation('CUTOUT',input);},
   _online: null,   // 后端是否在线（null=未探测）
@@ -64,44 +65,26 @@ const AI = {
     }
   },
 
-  /* 探测后端是否在线（只探测一次，结果缓存） */
-  async available() { return !AppAPI.demo; },
-
   /* ---------- ⓪ 上传照片质检（创建模特前） ---------- */
   async validatePhoto(image) {
-    if (!AppAPI.demo) {
-      try {
-        return await this.operation("VALIDATE", {image});
-      } catch (e) { throw e; }
-    }
-    return { pass: true, fail_reasons: [], primary_reason: "", mock: true };
+    return await this.operation("VALIDATE", {image});
   },
 
   /* ---------- ① 衣物识别/平铺图/标签 ---------- */
   async segment(image) {
-    if (!AppAPI.demo) {
-      try {
-        return await this._post("/api/segment", { image }, 240000);
-      } catch (e) {
-        /* 后端在线但请求失败＝真失败，上抛给页面提示"识别失败"，
-           不再静默把整张原图当"上衣"入橱（mock 只用于离线演示降级） */
-        console.warn("segment 请求失败（在线）", e);
-        throw e;
-      }
+    try {
+      return await this._post("/api/segment", { image }, 240000);
+    } catch (e) {
+      console.warn("segment 请求失败", e);
+      throw e;
     }
-    /* 本地模拟：原图返回 */
-    return { image, items: [{ image, category: "上衣", name: "我的单品" }], mock: true };
   },
 
   /* ---------- ①b 拆分（后台化 · 逐件粒度）：提交任务 ----------
-     在线 → { jobId }：识别与逐件生成都在服务器跑（并发上限2），
-       app.js 的全局轮询取回逐件状态驱动进度卡、完成落库，用户可离开页面；
-     离线 → { local }：无后台队列，返回本地模拟结果，调用方即时入橱 */
+     识别与逐件生成都在服务器跑（并发上限2），
+     app.js 的全局轮询取回逐件状态驱动进度卡、完成落库，用户可离开页面。 */
   async segmentStart(image, requestId = crypto.randomUUID()) {
-    if (!AppAPI.demo) {
-      const key=LocalState.key,epoch=LocalState.epoch,current=()=>key===LocalState.key&&epoch===LocalState.epoch&&!LocalState.locked;await Consent.ensure();if(!current())throw Error('账号已切换');const encoded=await MediaCache.upload({image},current,{force:true});if(!current())throw Error('账号已切换');try{return await this.submit('/api/segment/start',{...encoded,requestId});}catch(e){if(e.code!=='AI_RETRY_REQUIRED'||!confirm('上次整理未完成。重新提交可能消耗额度，继续吗？'))throw e;return this.submit('/api/segment/start',{...encoded,requestId,retry:true});}
-    }
-    return { local: { image, items: [{ image, category: "上衣", name: "我的单品" }], mock: true } };
+    const key=LocalState.key,epoch=LocalState.epoch,current=()=>key===LocalState.key&&epoch===LocalState.epoch&&!LocalState.locked;await Consent.ensure();if(!current())throw Error('账号已切换');const encoded=await MediaCache.upload({image},current,{force:true});if(!current())throw Error('账号已切换');try{return await this.submit('/api/segment/start',{...encoded,requestId});}catch(e){if(e.code!=='AI_RETRY_REQUIRED'||!confirm('上次整理未完成。重新提交可能消耗额度，继续吗？'))throw e;return this.submit('/api/segment/start',{...encoded,requestId,retry:true});}
   },
 
   /* 拆分单件重试：把任务里 fail 的一件重新排队，进度由轮询接管 */
@@ -110,29 +93,34 @@ const AI = {
   },
 
   /* ---------- ② 虚拟试穿 ----------
-     返回 { image } —— image 为 null 时由页面用本地叠图合成兜底 */
+     返回 { image }；结果记录由服务端同步带回 */
   async tryon(modelImage, items, meta={}) {
     const entryGuard=this.guard();
-    if (!AppAPI.demo) {
-      try {
-        await this.requireCapability('TRYON');entryGuard();
-        if(!confirm('先检查人物照和所选衣物，再生成试穿图。最多 '+(items.length+1)+' 次照片检查和 1 次生成，均可能消耗额度。有可复用的结果时会直接使用；重新检查或生成仍可能消耗额度。继续？'))throw Object.assign(Error('已取消'),{handled:true});
-        const key=LocalState.key,epoch=LocalState.epoch,current=()=>key===LocalState.key&&epoch===LocalState.epoch&&!LocalState.locked;
-        const inspectionId=await this.inspect(modelImage,'person','full_body');const checked=[];
-        for(const item of items){if(!current())throw Error('账号已切换');checked.push({...item,inspectionId:await this.inspect(item.image,'garment',item.category)});}if(!current())throw Error('账号已切换');
-        return await this.operation("TRYON", {modelImage,items:checked,...meta,inspectionId});
-      } catch (e) {
-        /* 后端在线但本次请求失败（网络闪断/服务重启/5xx）＝真失败，
-           不带 mock——mock 只标记"无密钥/后端不在线"的预期降级 */
-        console.warn("tryon 请求失败（在线）", e);
-        throw e;
-      }
+    try {
+      await this.requireCapability('TRYON');entryGuard();
+      if(typeof Membership!=='undefined'){await Membership.preflight();entryGuard();}
+      if(!confirm('照片检查不扣次数，生成试穿图成功扣 1 次，复用已有结果不扣次数。继续？'))throw Object.assign(Error('已取消'),{handled:true});
+      return await this.operation("TRYON", {modelImage,items,...meta,workflow:"checked-v1"}).finally(()=>{if(typeof Membership!=="undefined")Membership.refresh();});
+    } catch (e) {
+      console.warn("tryon 请求失败", e);
+      throw e;
     }
-    return { image: null, mock: true };
   },
 
   /* ---------- ③ 搭配推荐 ---------- */
   async recommend(wardrobe, around = null, context = {}) {
+    if(!wardrobe.length)throw Error('请先添加衣物');
+    const guard=this.guard();if(typeof Membership!=='undefined')await Membership.preflight();guard();if(!confirm('AI 将根据衣物标签和选搭条件推荐一套，成功扣 1 次。继续？'))throw Object.assign(Error('已取消'),{handled:true});
+    // Send a bounded shortlist, never wardrobe photos, to the text model.
+    if(wardrobe.length>42){
+      const ranked=WardrobeModel.choices(wardrobe,around,context).flatMap(v=>v.items);
+      const shortlist=new Set([around,...ranked].filter(Boolean));
+      for(const cat of WardrobeModel.categories){
+        const candidates=wardrobe.filter(i=>i.cat===cat).sort((a,b)=>Number(b.scene===context.scene)-Number(a.scene===context.scene));
+        for(const item of candidates.slice(0,5))if(shortlist.size<42)shortlist.add(item.id);
+      }
+      wardrobe=wardrobe.filter(i=>shortlist.has(i.id));
+    }
     const payload = {
       wardrobe: wardrobe.map(i => ({
         id: i.id, category: i.cat, custom: !!i.dataUrl,
@@ -141,42 +129,7 @@ const AI = {
       })),
       around, context:WardrobeModel.context(context),
     };
-    if (!AppAPI.demo) {
-      try {
-        const r = await this.operation("RECOMMEND", payload);
-        if (r && Array.isArray(r.items) && r.items.length) return r;
-      } catch (e) { throw e; }
-    }
-    /* 本地模拟：与后端 recommend.js 的 ruleMatch 同口径——
-       有锚点单品时按它的性别过滤（系统款不跨性别混搭），无锚点才用偏好；
-       用户自己上传的衣服（dataUrl）不限性别；组套后做成套校验，缺件不算一套 */
-    const pick = list => list[Math.floor(Math.random() * list.length)];
-    const it = around ? wardrobe.find(i => i.id === around) : null;
-    const genders = it && it.gender ? new Set([it.gender]) : prefGenders();
-    const byCat = (cat, ex) => {
-      const pool = wardrobe.filter(i => i.cat === cat && i.id !== ex
-        && (i.dataUrl || !i.gender || genders.has(i.gender)));
-      const mine = pool.filter(i => i.dataUrl);
-      const list = mine.length ? mine : pool;
-      return list.length ? pick(list).id : null;
-    };
-    let items;
-    if (it) {
-      const need = {
-        "上衣": ["下装", "鞋子"], "下装": ["上衣", "鞋子"],
-        "连体裙": ["鞋子"], "鞋子": Math.random() > .3 ? ["上衣", "下装"] : ["连体裙"],
-      }[it.cat] || [];
-      items = [it.id, ...need.map(c => byCat(c, it.id))];
-    } else {
-      items = Math.random() > .3
-        ? [byCat("上衣"), byCat("下装"), byCat("鞋子")]
-        : [byCat("连体裙"), byCat("鞋子")];
-    }
-    items = items.filter(Boolean);
-    /* 成套校验（与后端 isComplete 同口径）：上衣+下装+鞋子 或 连体裙+鞋子 */
-    const cats = items.map(id => (wardrobe.find(i => i.id === id) || {}).cat);
-    const complete = cats.includes("鞋子")
-      && (cats.includes("连体裙") || (cats.includes("上衣") && cats.includes("下装")));
-    return { items: complete ? items : [], mock: true };
+    const r = await this.operation("RECOMMEND", payload).finally(()=>{if(typeof Membership!=="undefined")Membership.refresh();});
+    return r && Array.isArray(r.items) ? r : { items: [] };
   },
 };

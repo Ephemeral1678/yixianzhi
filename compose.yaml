@@ -1,14 +1,60 @@
+name: yixianzhi
 services:
   yixianzhi:
+    image: yixianzhi:1.7.0
     build: .
-    env_file: server/.env
+    restart: unless-stopped
+    env_file:
+      - path: ./server/.env
+        required: true
     environment:
       NODE_ENV: production
+      DEMO_MODE: "false"
+      TRUST_PROXY: 172.29.86.2/32
+      PORT: "8394"
       DATA_DIR: /app/server/data
-    ports:
-      - "127.0.0.1:8394:8394"
     volumes:
       - yixianzhi_data:/app/server/data
+    networks: [private]
+  proxy:
+    image: caddy:2-alpine
     restart: unless-stopped
+    ports: ["80:80","443:443","443:443/udp"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN to your public hostname}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+    networks:
+      private:
+        ipv4_address: 172.29.86.2
+    depends_on:
+      yixianzhi:
+        condition: service_healthy
+  backups:
+    image: yixianzhi:1.7.0
+    restart: unless-stopped
+    command: ["node","scripts/backup.cjs","schedule"]
+    healthcheck:
+      disable: true
+    environment:
+      BACKUP_DIR: /app/backups
+      BACKUP_HOURS: "24"
+    volumes:
+      - yixianzhi_data:/app/server/data:ro
+      - snapshots:/app/backups
+    depends_on:
+      yixianzhi:
+        condition: service_healthy
+    network_mode: none
+networks:
+  private:
+    ipam:
+      config:
+        - subnet: 172.29.86.0/24
 volumes:
   yixianzhi_data:
+  certificates:
+  caddy_config:
+  snapshots:

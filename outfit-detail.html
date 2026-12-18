@@ -44,8 +44,18 @@
     position: sticky; bottom: 0;
     padding: 14px var(--pad) calc(20px + env(safe-area-inset-bottom));
     background: linear-gradient(transparent, var(--bg) 40%);
-    display: flex; gap: 12px;
+    display: flex; gap: 12px; align-items: center;
   }
+  #btnFav2 {
+    flex: 0 0 56px; width: 56px; height: 56px; min-height: 56px; padding: 0;
+    border: none; border-radius: 50%;
+    background: transparent; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #btnFav2 svg { width: 28px; height: 28px; fill: #fff; stroke: #b9b9b6; stroke-width: 1.7; filter: drop-shadow(0 1px 2px rgba(16,16,18,.18)); }
+  #btnFav2.on { color: #fff958; }
+  #btnFav2.on svg { fill: #fff958; stroke: #e6c800; }
+  #btnFav2:active { transform: scale(.95); }
 
   /* 替换弹窗：网格内部滚动，确认栏固定白底在最上层 */
   #sheetSwap {
@@ -89,7 +99,7 @@
 <div class="app">
 
   <div class="pagehead">
-    <button class="iconbtn" onclick="history.length > 1 ? AppNav.back() : AppNav.go('home.html')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
+    <button class="iconbtn" onclick="AppNav.back('home.html')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
   </div>
 
   <div class="scroll-body">
@@ -104,7 +114,7 @@
   </div>
 
   <div class="detail-foot">
-    <button class="btn btn-ghost" style="flex:1" id="btnFav2">★ 收藏</button>
+    <button class="btn" id="btnFav2" aria-label="收藏搭配" aria-pressed="false"></button>
     <button class="btn btn-primary" style="flex:2" id="btnTry">试穿</button>
   </div>
 </div>

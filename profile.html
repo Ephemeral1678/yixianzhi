@@ -6,7 +6,7 @@
 <title>我的 · 衣先知</title>
 <link rel="stylesheet" href="css/base.css">
 <style>
-  .user-row { display: flex; align-items: center; gap: 16px; padding: 18px 24px 8px; }
+  .user-row { display: flex; align-items: center; gap: 14px; padding: 10px 24px 2px; }
   .avatar {
     width: 64px; height: 64px; border-radius: 50%;
     background: var(--ink); color: #fff;
@@ -19,7 +19,25 @@
   .uname { font-size: 21px; font-weight: 900; }
   .usub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 
-  .seg { display: flex; gap: 24px; padding: 22px 24px 0; }
+  .member-entry {
+    display: flex; align-items: center; gap: 12px;
+    margin: 8px var(--pad) 0; padding: 12px 16px;
+    border-radius: var(--r-lg); background: var(--card);
+    box-shadow: var(--shadow-card); color: var(--ink); text-decoration: none;
+  }
+  .member-entry:active { background: var(--fill); }
+  .member-icon {
+    width: 40px; height: 40px; border-radius: 50%; flex: none;
+    background: #fff958; color: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .member-icon svg { width: 20px; height: 20px; }
+  .member-body { display: grid; gap: 3px; min-width: 0; flex: 1; }
+  .member-body b { font-size: 16px; font-weight: 800; }
+  .member-body span { font-size: 12.5px; color: var(--muted); }
+  .member-entry .chev { color: #c9c9cd; flex: none; }
+
+  .seg { display: flex; gap: 24px; padding: 16px 24px 0; }
   .seg button {
     border: none; background: none; cursor: pointer;
     font-family: var(--font-body);
@@ -112,7 +130,12 @@
     <button class="iconbtn rise d1" style="font-size:23px" onclick="AppNav.go('settings.html')" aria-label="设置"><span data-icon="settings"></span></button>
   </div>
 
-  <div class="seg rise d2">
+  <a class="member-entry rise d2" href="membership.html">
+    <span class="member-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l4 3 4-6 4 6 4-3-2 11H6z"/></svg></span>
+    <span class="member-body"><b>会员中心</b><span data-credit>本月剩余次数 · 查询中</span></span>
+    <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+  </a>
+  <div class="seg rise d3">
     <button class="on" data-tab="fav">我的收藏</button>
     <button data-tab="model">试衣照片</button>
   </div>

@@ -57,7 +57,7 @@ function ruleMatch(wardrobe, aroundId) {
       下装: ["上衣", "鞋子"],
       连体裙: ["鞋子"],
       鞋子: hasTop && hasBottom ? ["上衣", "下装"] : (hasDress ? ["连体裙"] : []),
-    }[around.category] || [];
+    }[around.category] || (hasTop&&hasBottom?["上衣","下装","鞋子"]:["连体裙","鞋子"]);
     items = [around.id, ...need.map((c) => byCat(c, around.id))];
   } else {
     const canTopBottom = hasCat(wardrobe, "上衣") && hasCat(wardrobe, "下装");
@@ -75,12 +75,13 @@ module.exports = async function recommend(req) {
   if (!wardrobe.length) return { items: [] };
   const around = req.around || null;
 
-  if (!OPENROUTER_API_KEY) return { ...ruleMatch(wardrobe, around), mock: true };
+  const builtin = process.env.AI_IMAGE_PROVIDER === 'builtin';
 
   try {
-    const text = await chat(MODELS.recommend, [
-      { role: "user", content: recommendPrompt(wardrobe, around)+'\n用户手动设置的穿搭条件：'+JSON.stringify(req.context||{}) },
-    ], { timeoutMs: 30000 });
+    const messages=[{ role: "user", content: recommendPrompt(wardrobe, around)+'\n用户选择的穿搭条件：'+JSON.stringify(req.context||{}) }];
+    const text = builtin
+      ? await require('./aliyun').chat(require('./aliyun').modelFor('RECOMMEND'), messages, { timeoutMs: 30000 })
+      : await chat(MODELS.recommend, messages, { timeoutMs: 30000 });
     const r = parseJson(text);
 
     /* 校验模型输出：id 必须存在；围绕单品必须包含；分类组合必须成套 */
@@ -88,7 +89,7 @@ module.exports = async function recommend(req) {
     if (!items.length || !isComplete(items, wardrobe) || (around && !items.includes(around))) {
       throw new Error("模型输出不成套，走规则兜底");
     }
-    return { items, reason: r.reason || "" };
+    return { items, reason: typeof r.reason==="string"?r.reason.slice(0,180):"" };
   } catch (e) {
     if(e.control)throw e;
     console.warn("搭配推荐模型失败，规则兜底:", e.message);
