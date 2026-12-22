@@ -69,9 +69,19 @@ function reconcile({date,channel,rows}={}){
     return {checked:rows.length,issues};
   });
 }
+// A display-only cashier is available before a merchant is registered. Never infer it from a payment failure.
+function checkoutMode(owner,plans,gateways,state){
+  if(Object.values(gateways).some(Boolean))return state.available?'live':'closed';
+  if((process.env.PAYMENT_PREVIEW||'auto')!=='auto'||process.env.WX_MCH_ID||process.env.ALI_SELLER_ID||
+    !plans.length||!services.setting('sales').enabled)return 'closed';
+  const pending=db.prepare("SELECT 1 FROM orders WHERE owner=? AND generation=? AND status='pending' LIMIT 1").get(owner,require('./auth').generation(owner));
+  return pending?'closed':'preview';
+}
 function install(app,login){
-  app.get('/api/membership',login,api((req,res)=>res.json({account:b.account(req.userEmail),
-    plans:services.listPlans(),channels:channels(),sale:sale(req.userEmail),ai:aiStatus(req.userEmail)})));
+  app.get('/api/membership',login,api((req,res)=>{
+    const owner=req.userEmail,plans=services.listPlans(),gateways=channels(),state=sale(owner);
+    res.json({account:b.account(owner),plans,channels:gateways,sale:state,ai:aiStatus(owner),checkoutMode:checkoutMode(owner,plans,gateways,state)});
+  }));
   app.get('/api/orders',login,api((req,res)=>{
     const owner=req.userEmail,g=require('./auth').generation(owner);
     const orders=db.prepare('SELECT * FROM orders WHERE owner=? AND generation=? ORDER BY created_at DESC').all(owner,g);

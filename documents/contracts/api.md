@@ -68,7 +68,7 @@ INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [
 
 | 方法与路径 | 输入与响应 |
 |---|---|
-| GET /api/membership | account、在售档位 plans、channels、sale、ai。ai.byKind 分别返回 TRYON 与 RECOMMEND 的 available 和不可用原因。account 含 type、plan、remaining、limit、held、startsAt、endsAt、renewals |
+| GET /api/membership | account、在售档位 plans、channels、sale、ai、checkoutMode。checkoutMode 可能为 preview（仅展示，sale.available 仍为 false）、live（服务器允许销售）、closed（关闭）。客户端不凭该字段授权付款。ai.byKind 分别返回 TRYON 与 RECOMMEND 的 available 和不可用原因。account 含 type、plan、remaining、limit、held、startsAt、endsAt、renewals |
 | GET /api/orders | 本账号当前代次的 orders、account、channels、sale、ai。订单的 listed 表示原档位是否仍上架 |
 | POST /api/orders | planId、priceFen、channel（wechat 或 alipay）、requestId。返回订单快照，同一请求号和参数返回同一订单 |
 | POST /api/orders/:id/pay | 仅待支付可用。返回当前渠道 SDK 调用参数，客户端不能据此确认已付 |

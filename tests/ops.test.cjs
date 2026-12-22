@@ -173,3 +173,47 @@ test('含订单和反馈的 v6 临时库可直接升级，再次启动保留服�
   const stats=JSON.parse(restart("const {db}=require('./server/database');console.log(JSON.stringify([db.prepare('PRAGMA user_version').get().user_version,db.prepare('SELECT price_fen FROM orders').get().price_fen,db.prepare('SELECT count(*) n FROM support').get().n,db.prepare('SELECT count(*) n FROM ops_audit').get().n,require('./server/ops/services').setting('sales').enabled]))"));
   assert.deepEqual(stats,[7,1500,1,1,false]);
 });
+
+test('未签约商户只开放只读收银台，单渠道、停购、全部下架及本人跨设备待付均不降级为预览',async()=>{
+  const a=user(),other=user();
+  const originalReady=pay.ready,originalRequire=pay.requireReady;
+  const keys=['PAYMENT_PREVIEW','MEMBERSHIP_SALES','WX_MCH_ID','ALI_SELLER_ID'];
+  const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+  const info=(u=a)=>data('membership',u.token);
+  try{
+    Object.assign(process.env,{PAYMENT_PREVIEW:'auto',MEMBERSHIP_SALES:'off',WX_MCH_ID:'',ALI_SELLER_ID:''});
+    pay.ready=()=>false;
+    pay.requireReady=()=>assert.fail('no real checkout before registration');
+    const before=b.account(a.email);
+    const view=await info();
+    assert.equal(view.checkoutMode,'preview');assert.equal(view.sale.available,false);
+    assert.deepEqual(view.channels,{wechat:false,alipay:false});assert.equal(view.plans.length,3);
+    await data('orders',a.token,{...opts(),checkoutMode:'live'},503);
+    process.env.MEMBERSHIP_SALES='on';
+    await data('orders',a.token,opts(),503);assert.equal((await info()).checkoutMode,'preview');
+    assert.equal(db.prepare('SELECT count(*) n FROM orders WHERE owner=?').get(a.email).n,0);
+    assert.deepEqual(b.account(a.email),before);
+    process.env.PAYMENT_PREVIEW='off';assert.equal((await info()).checkoutMode,'closed');
+    process.env.PAYMENT_PREVIEW='auto';
+    for(const key of ['WX_MCH_ID','ALI_SELLER_ID']){
+      process.env[key]='partial-setup';assert.equal((await info()).checkoutMode,'closed');process.env[key]='';
+    }
+    for(const channel of ['wechat','alipay']){
+      pay.ready=c=>c===channel;assert.equal((await info()).checkoutMode,'live');
+      process.env.MEMBERSHIP_SALES='off';assert.equal((await info()).checkoutMode,'closed');
+      process.env.MEMBERSHIP_SALES='on';
+    }
+    pay.ready=()=>false;
+    await change('sales',false);assert.equal((await info()).checkoutMode,'closed');await change('sales',true);
+    for(const p of b.plans)await change('plan.'+p.id,false);
+    assert.equal((await info()).checkoutMode,'closed');
+    await change('plan.basic',true);
+    const only=await info();assert.equal(only.checkoutMode,'preview');assert.deepEqual(only.plans.map(p=>p.id),['basic']);
+    b.create(a.email,opts());
+    assert.equal((await info()).checkoutMode,'closed');assert.equal((await info(other)).checkoutMode,'preview');
+  }finally{
+    pay.ready=originalReady;pay.requireReady=originalRequire;
+    for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
+    for(const k of ['sales',...b.plans.map(p=>'plan.'+p.id)])if(!svc.setting(k).enabled)await change(k,true);
+  }
+});

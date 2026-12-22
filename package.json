@@ -17,6 +17,8 @@
     "test": "node --test tests/*.test.cjs",
     "test:production": "node scripts/check-production.cjs",
     "test:ops": "node scripts/check-ops.cjs",
+    "build:checkout": "node scripts/build-checkout.cjs",
+    "test:checkout": "npm run build:checkout && node scripts/check-checkout.cjs",
     "test:membership": "node scripts/check-membership.cjs",
     "test:product": "node scripts/check-product.cjs",
     "test:sync": "node scripts/check-sync.cjs",

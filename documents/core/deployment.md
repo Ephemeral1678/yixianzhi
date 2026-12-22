@@ -18,6 +18,7 @@
 | DM_ACCESS_KEY_ID、DM_ACCESS_KEY_SECRET、DM_ACCOUNT、DM_ENDPOINT | 阿里云 DirectMail 发信（未配置 SMTP 时的备用）。两者都缺少时登录发送验证码返回 503，不返回验证码 |
 | ALLOWED_ORIGINS、TRUST_PROXY | 额外允许的浏览器来源用逗号分隔。Android 来源内置。Compose 仅信任固定 Caddy IP 172.29.86.2/32，网络冲突时一并更改网段、地址和信任设置 |
 | ADMIN_TOKEN | 独立管理员令牌，24～512 个可打印非空白 ASCII 字符。仅通过 Bearer 请求头传递 |
+| PAYMENT_PREVIEW | 默认 auto。未签约商户时允许查看付款方式，设为 off 关闭。详见 [收银台说明](../modules/m5-billing.md) |
 | OPS_ACCOUNTS_JSON | 可选的后台人员与角色列表。管理路径、共享云主机部署及回退见 [M6 运营中心](../modules/m6-operations.md) |
 | MEDIA_QUOTA_MB | 默认每账号 200 MiB，单张最多 3 MiB |
 | PAY_PUBLIC_ORIGIN | HTTPS 公网根地址，无末尾斜杠。渠道回调位于 /api/payments/wechat 和 /api/payments/alipay |

@@ -1,7 +1,7 @@
 name: yixianzhi
 services:
   yixianzhi:
-    image: yixianzhi:1.7.0-ops.1
+    image: yixianzhi:1.7.0-ops.2
     build: .
     restart: unless-stopped
     env_file:
@@ -33,7 +33,7 @@ services:
       yixianzhi:
         condition: service_healthy
   backups:
-    image: yixianzhi:1.7.0-ops.1
+    image: yixianzhi:1.7.0-ops.2
     restart: unless-stopped
     command: ["node","scripts/backup.cjs","schedule"]
     healthcheck:

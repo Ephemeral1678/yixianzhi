@@ -40,7 +40,7 @@ pay.query=async o=>({success:paid,tradeId:'test-'+o.id,id:o.id,channel:o.channel
   await page.waitForSelector('dialog[open]');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'));await page.screenshot({path:'artifacts/membership-checkout.png'});
-  await page.check('[value=alipay]');await page.click('#confirmPay');
+  await page.check('#cashier [value=alipay]');await page.click('#confirmPay');
   await page.waitForFunction(()=>document.getElementById('notice').textContent.includes('支付未完成'));
   assert.equal(await page.evaluate(()=>localStorage.getItem('channel')),'alipay');
   await page.click('#ordersTab');

@@ -8,6 +8,10 @@
 
 服务端部署后，在同域 /ops 打开[运营中心](documents/modules/m6-operations.md)。管理员可分配只读或运营凭证，查看支付趋势、次数包销量和模型预留，管理服务上下架、订单核验、反馈及操作记录。首次启动升级到 SQLite 7，升级前请验证数据库和图片备份。管理资源独立于 APK。
 
+## 收银台
+
+在会员中心选择次数包，未开通商户时可以查看微信支付和支付宝的付款明细。运行 npm run build:checkout 生成可离线打开的 artifacts/checkout/yixianzhi-checkout.html。适用条件见[会员与收银台](documents/modules/m5-billing.md)。
+
 ## 开发
 
 需要 Node.js 24 和 npm。先安装依赖，再构建静态页面：
@@ -27,6 +31,7 @@ npm run test:journeys
 npm run test:sync
 npm run test:release
 npm run test:membership
+npm run test:checkout
 npm run test:ops
 npm run test:production
 ```
