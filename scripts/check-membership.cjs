@@ -55,8 +55,14 @@ pay.query=async o=>({success:paid,tradeId:'test-'+o.id,id:o.id,channel:o.channel
   await page.screenshot({path:'artifacts/membership-orders.png'});
   await visit('membership.html#rules');assert.match(await page.locator('#rules').innerText(),/不自动续费/);
   await visit('tryon.html');assert.equal(await page.locator('[data-credit]').count(),0);
-  await page.goto(base+'/ops');await page.fill('#secret',process.env.ADMIN_TOKEN);await page.click('#search button');
+  await page.goto(base+'/ops');await page.fill('#secret',process.env.ADMIN_TOKEN);await page.click('#enter');await page.click('#menu');await page.click('[data-page="orders"]');await page.click('#search button');
   await page.waitForSelector('#list tr');assert.match(await page.locator('#list').innerText(),/标准版/);
-  assert.deepEqual(errors,[]);console.log('PASS 360px membership, cancel, resume same order, server-only confirmation, trial, rules, profile, tryon and ops');
+  await page.click('#menu');await page.click('[data-page="services"]');
+  await page.click('[data-service="plan.standard"]');await page.fill('[name="reason"]','暂停标准版');await page.click('#confirm');
+  await page.waitForSelector('[data-service="plan.standard"][aria-checked="false"]');
+  await visit('membership.html');await page.waitForSelector('.plan');assert.equal(await page.locator('.plan').count(),2);
+  assert.equal(await page.locator('[data-plan=standard]').count(),0);assert.match(await page.innerText('#accountCard'),/120 次/);
+  await page.click('#ordersTab');await page.waitForSelector('.order');assert.match(await page.innerText('#orderRows'),/标准版/);
+  assert.deepEqual(errors,[]);console.log('PASS 360px membership, cancel, resume same order, server-only confirmation, trial, rules, profile, tryon, ops, delisting and retained credits');
  }finally{await browser.close();server.close();db.close();fs.rmSync(folder,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -16,6 +16,7 @@
     "android:sync": "npm run build:web && cap sync android",
     "test": "node --test tests/*.test.cjs",
     "test:production": "node scripts/check-production.cjs",
+    "test:ops": "node scripts/check-ops.cjs",
     "test:membership": "node scripts/check-membership.cjs",
     "test:product": "node scripts/check-product.cjs",
     "test:sync": "node scripts/check-sync.cjs",

@@ -58,6 +58,7 @@ function create(owner,{planId,channel,requestId,priceFen}){
     if(prior.channel!==channel||JSON.parse(prior.plan).id!==planId||prior.price_fen!==priceFen)throw fail('下单参数已改变',409);
     return prior;
   }
+  require('./ops/services').requirePlan(planId);
   const plan=plans.find(p=>p.id===planId&&p.enabled!==false);
   if(!plan||plan.priceFen!==priceFen)throw fail('套餐已调整，请刷新后确认',409);
   const recent=db.prepare("SELECT * FROM orders WHERE owner=? AND generation=? AND status='pending' AND created_at>?").all(owner,g,Date.now()-3600000);

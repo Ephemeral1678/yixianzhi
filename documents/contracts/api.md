@@ -68,22 +68,35 @@ INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [
 
 | 方法与路径 | 输入与响应 |
 |---|---|
-| GET /api/membership | account、plans、channels、sale。account 含 type、plan、remaining、limit、held、startsAt、endsAt、renewals |
-| GET /api/orders | 本账号当前代次的 orders、account、channels |
+| GET /api/membership | account、在售档位 plans、channels、sale、ai。ai.byKind 分别返回 TRYON 与 RECOMMEND 的 available 和不可用原因。account 含 type、plan、remaining、limit、held、startsAt、endsAt、renewals |
+| GET /api/orders | 本账号当前代次的 orders、account、channels、sale、ai。订单的 listed 表示原档位是否仍上架 |
 | POST /api/orders | planId、priceFen、channel（wechat 或 alipay）、requestId。返回订单快照，同一请求号和参数返回同一订单 |
 | POST /api/orders/:id/pay | 仅待支付可用。返回当前渠道 SDK 调用参数，客户端不能据此确认已付 |
 | POST /api/orders/:id/check | 服务端主动核验，返回 order、account。未付订单在 2.5 秒内重复查单读当前状态 |
 | POST /api/payments/wechat | 原始 JSON 通知及 Wechatpay 签名头。验签、解密、核对商户和金额，成功返回 204 |
 | POST /api/payments/alipay | URL 编码表单，验 RSA2 签名和商户。成功响应 success |
-| GET /api/ops/orders | 管理员令牌，筛选 id、owner、status、from、to。返回 orders 和未解决的 issues |
+| GET /api/ops/orders | 运营及以上按 id、status、channel、basis、from、to、before、limit 筛选，owner 仅管理员可用。返回 orders、next 和最近 500 条未解决的 issues |
 | POST /api/ops/orders/:id/check 或 reissue | 管理员触发验签查单并按真实付款结果修复权益 |
 | POST /api/ops/reconcile | 管理员提交 date、channel、rows 数组，各行含 id、tradeId、priceFen。仅核对账单 |
 
-回调无需用户令牌，限制 64 KiB，失败记录拒绝事件。管理接口只接受独立 ADMIN_TOKEN，长度至少 24。运营页面入口为 /ops。
+回调无需用户令牌，限制 64 KiB，失败记录拒绝事件。管理接口仅接受独立的 Bearer 管理凭证，按 [M6 权限表](../modules/m6-operations.md) 校验。页面入口为 /ops，静态资源仅提供 /ops/console.js、/ops/console.css、/ops/marks.svg。
+
+## 运营中心
+
+| 接口 | 契约 |
+|---|---|
+| GET /api/ops/session | 有效管理凭证返回 name 和 role。凭证无效为 403 OPS_AUTH，权限不足为 403 OPS_ROLE |
+| GET /api/ops/overview | 只读及以上。from、to 为北京时间 YYYY-MM-DD，首尾均包含，默认近 7 天，最多 93 天。返回 totals、previous、series、plans、channels、tasks、credits、suppliers、pending、budget。金额字段 Fen 为人民币分，模型预留与预算以微美元计 |
+| GET /api/ops/services | 只读及以上。services 每项返回 key、name、enabled、version、updatedAt、blocked、ready、reason。另有 channels 和 salesReason。enabled 表示运营设置，ready 表示结合部署与依赖后的状态 |
+| POST /api/ops/services/:key | 运营及以上。提交 enabled 布尔值、version 非负整数、reason 1～160 字。返回 updated 和新服务列表。过期或无变化返回 409 OPS_CONFLICT，部署禁止开启返回 409 DEPLOYMENT_DISABLED |
+| POST /api/ops/orders/search | 运营及以上。与 GET /api/ops/orders 同字段，使用 JSON 避免邮箱写入 URL。basis 为 created 或 paid，默认 paid。每页最多 500 笔，下一页传 before=next。运营仅见脱敏邮箱，不返回渠道交易号 |
+| GET /api/ops/audit | 运营及以上。每页 40 条，按 id 降序返回 entries、next，可传 before。记录变更原因、前后值、操作人及角色 |
+
+一般管理请求限 16 KiB，账单核对限 2 MiB。提交账单前需规范化为 rows，文件本身不上传。页面凭证不写入本机持久存储。
 
 ## 1.7.0 新接口
 
-除服务信息外，用户接口需要登录，运营接口需要管理员令牌。日期时间均为 Unix 毫秒。用户身份只从服务端会话取得。
+除服务信息外，用户接口需要登录，运营接口需要符合角色要求的管理凭证。日期时间均为 Unix 毫秒。用户身份只从服务端会话取得。
 
 | 路径 | 输入及结果 |
 |---|---|
@@ -92,7 +105,7 @@ INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [
 | GET /api/usage?before=… | 当前账号代次的最近 30 笔计次记录，返回 rows、next。每项含 operationId、kind、cycle、status、createdAt、cursor。状态有 held、used、released |
 | GET /api/support | 当前账号最新 50 条反馈及回复，返回 tickets |
 | POST /api/support | body 为 1～800 字字符串，可带当前用户的 orderId。成功 201 并返回 id。每 24 小时限 5 条 |
-| GET /api/ops/support | 运营待处理队列，最早的 100 条优先 |
+| GET /api/ops/support | 运营及以上。默认待回复，state=answered 看已回复，最新提交优先。每页 50 条，支持 before 和 next |
 | POST /api/ops/support/:id | reply 为 1～800 字，不能覆盖已回复记录 |
 
 会员和订单查询增加 sale.available 与 sale.reason。暂停销售时，创建订单与发起付款返回 503。支付通知、服务端查单和补发仍可用。

@@ -29,9 +29,10 @@ const Membership = (() => {
     }
     if(seq===sequence)tags.forEach(t=>{t.textContent=notice;});
   }
-  async function preflight(){
+  async function preflight(kind){
     const {account,sale,ai}=await api('/api/membership');
     if(!account.remaining){refresh();throw Error(exhausted(account,sale));}
+    if(ai?.byKind?.[kind]?.available===false)throw Error(ai.byKind[kind].reason||'服务暂不可用');
     if(ai&&ai.available===false){refresh();throw Error(ai.reason||'AI 服务暂不可用');}
   }
   // The wallet may return after Android has recreated the activity.

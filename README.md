@@ -4,6 +4,10 @@
 
 这是从原型中筛选代码后建立的独立仓库，不包含真实账号数据、密钥、参考项目或旧 APK。当前为 1.7.0 部署候选版，包含日常穿搭与网购试搭两条链路，支持批量整理、天气选搭、自由画布、任务找回、次数明细与订单反馈，提供调试 APK 和可部署后端；验收状态见 [任务看板](documents/task-tracker.md)。
 
+## 运营中心
+
+服务端部署后，在同域 /ops 打开[运营中心](documents/modules/m6-operations.md)。管理员可分配只读或运营凭证，查看支付趋势、次数包销量和模型预留，管理服务上下架、订单核验、反馈及操作记录。首次启动升级到 SQLite 7，升级前请验证数据库和图片备份。管理资源独立于 APK。
+
 ## 开发
 
 需要 Node.js 24 和 npm。先安装依赖，再构建静态页面：
@@ -23,6 +27,7 @@ npm run test:journeys
 npm run test:sync
 npm run test:release
 npm run test:membership
+npm run test:ops
 npm run test:production
 ```
 

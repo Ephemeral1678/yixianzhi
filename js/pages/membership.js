@@ -67,7 +67,7 @@
       text(head,'span',({pending:localStorage.getItem(pendingKey)===o.id?'支付待确认':'待支付',paid:'已支付',closed:'已关闭'})[o.status]);
       const help=text(row,'a','联系订单客服');help.href='help.html?order='+encodeURIComponent(o.id);text(row,'p','订单号 '+o.id);text(row,'p','下单时间 '+date(o.createdAt));
       if(o.status==='pending'){
-        const pay=text(row,'button','继续支付');pay.disabled=!sale.available||busy;if(localStorage.getItem(pendingKey)===o.id)pay.textContent='我未付款，继续支付';pay.className='btn btn-primary';pay.onclick=()=>{if(localStorage.getItem(pendingKey)===o.id&&!confirm('请先核对支付记录。已付款请勿再付，确认未付款再继续。'))return;openSheet(o);};
+        const pay=text(row,'button','继续支付');pay.disabled=o.listed===false||!sale.available||busy;pay.dataset.unlisted=String(o.listed===false);if(o.listed===false)pay.textContent='次数包已下架';else if(localStorage.getItem(pendingKey)===o.id)pay.textContent='我未付款，继续支付';pay.className='btn btn-primary';pay.onclick=()=>{if(localStorage.getItem(pendingKey)===o.id&&!confirm('请先核对支付记录。已付款请勿再付，确认未付款再继续。'))return;openSheet(o);};
         const check=text(row,'button','查询状态');check.className='btn btn-ghost';check.onclick=()=>verify(o.id,false);
       }
     }
@@ -145,7 +145,7 @@
       if(!current())return;
       if(order){dialog.close();if(localStorage.getItem(pendingKey)!==order.id)message(e.message);else message('请在订单中确认支付状态，避免重复付款。'+e.message);await load();}
       else el('paymentHint').textContent=e.message;
-    }finally{busy=false;el('confirmPay').disabled=false;document.querySelectorAll('.order button').forEach(btn=>btn.disabled=!sale.available&&btn.classList.contains('btn-primary'));}
+    }finally{busy=false;el('confirmPay').disabled=false;document.querySelectorAll('.order button').forEach(btn=>btn.disabled=btn.dataset.unlisted==='true'||!sale.available&&btn.classList.contains('btn-primary'));}
   };
   el('buy').onclick=()=>openSheet(null);
   el('dismiss').onclick=()=>dialog.close();

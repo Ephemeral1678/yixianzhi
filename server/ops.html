@@ -1,83 +1,84 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>衣先知 · 订单运营</title>
-<style>
-*{box-sizing:border-box}body{max-width:1340px;margin:36px auto;padding:0 22px;font:15px/1.65 system-ui;color:#191919}
-section{margin:26px 0;padding:20px;border:1px solid #ddd;border-radius:16px;overflow:auto}
-h1,h2{margin:0 0 16px}h2{font-size:18px}input,button,select{border:1px solid #ccc;background:white;border-radius:9px;padding:10px;font:inherit}
-button{cursor:pointer;background:#fff958;border:0;font-weight:600}button:disabled{opacity:.45}
-form{display:flex;align-items:end;flex-wrap:wrap;gap:10px}label{display:grid;font-size:13px;color:#555}
-table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;margin-top:22px}
-th,td{border-bottom:1px solid #eee;padding:10px;text-align:left}td button{margin-right:8px}td button:first-child{background:#eee}
-output{display:block;color:#94431b;min-height:28px;margin-top:12px}
-</style></head><body>
-<h1>衣先知 · 订单运营</h1>
-<label>管理员令牌<input type="password" id="secret" autocomplete="off" placeholder="仅在此页面使用"></label>
-<output role="status" id="result"></output>
-<section><h2>订单查询</h2><form id="search">
-<label>订单号<input name="id"></label><label>账号邮箱<input name="owner" type="email"></label>
-<label>状态<select name="status"><option value="">全部</option><option value="pending">待支付</option><option value="paid">已支付</option><option value="closed">已关闭</option></select></label>
-<label>支付日期从<input type="date" name="from"></label><label>到<input type="date" name="to"></label>
-<button>查询</button></form>
-<table><thead><tr><th>订单号</th><th>账号</th><th>套餐</th><th>金额</th><th>状态</th><th>支付时间（北京）</th><th>支付流水</th><th>操作</th></tr></thead><tbody id="list"></tbody></table>
-<p>最多显示 500 笔。查单与补发均需支付渠道确认，已发放的权益不会重复发放。</p></section>
-<section><h2>日账单核对</h2>
-<p>从商户平台导出当日已支付明细，整理为 UTF-8 CSV，表头为 id,tradeId,priceFen，分别对应订单号、支付流水号、金额（分）。仅标记差异，文件不能发放权益。</p>
-<form id="statement"><label>支付日期<input name="date" type="date" required></label>
-<label>渠道<select name="channel"><option value="wechat">微信支付</option><option value="alipay">支付宝</option></select></label>
-<input id="bill" type="file" accept=".csv" required><button>核对账单</button></form>
-<h2 style="margin-top:24px">未解决差异</h2><div id="issues"></div></section>
-<section><h2>待回复的反馈</h2><div id="tickets"></div></section>
-<script>
-const node=id=>document.getElementById(id);
-const say=t=>node('result').textContent=t;
-async function request(path,body){
-  const response=await fetch('/api/ops/'+path,{method:body?'POST':'GET',credentials:'omit',redirect:'error',
-    headers:{Authorization:'Bearer '+node('secret').value,'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(response.status===403)throw Error('请核对管理员令牌');
-  const data=await response.json();if(!response.ok)throw Error(data.error);return data;
-}
-function run(action){return async e=>{
-  e.preventDefault();const btn=e.currentTarget;btn.disabled=true;
-  try{say('正在查询…');await action();}catch(error){say(error.message);}finally{btn.disabled=false;}
-};}
-async function load(){
- const data=await request('orders?'+new URLSearchParams(new FormData(node('search'))));
- const {tickets}=await request('support');node('tickets').replaceChildren();
- for(const ticket of tickets){
-  const p=document.createElement('p'),answer=document.createElement('textarea'),button=document.createElement('button');
-  p.textContent=[ticket.owner,ticket.order_id,ticket.body].filter(Boolean).join(' · ');answer.maxLength=800;answer.placeholder='回复用户';button.textContent='发送回复';
-  node('tickets').append(p,answer,button);button.onclick=run(async()=>{await request('support/'+ticket.id,{reply:answer.value});await load();});
- }
- node('list').replaceChildren();node('issues').replaceChildren();
- for(const o of data.orders){
-   const row=node('list').insertRow();
-   for(const cell of [o.id,o.owner,o.plan.name,'¥'+(o.priceFen/100).toFixed(2),{paid:'已支付',pending:'待支付',closed:'已关闭'}[o.status],o.paidAt?new Date(o.paidAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'—',o.tradeId||'—'])row.insertCell().textContent=cell;
-   const controls=row.insertCell();
-   for(const [action,title] of [['check','渠道查单'],['reissue','手动补发权益']]){
-     const button=document.createElement('button');button.textContent=title;controls.append(button);
-     button.onclick=run(async()=>{
-       if(action==='reissue'&&!confirm('核验并补发订单 '+o.id+' 的权益？')){say('已取消');return;}
-       const result=await request('orders/'+encodeURIComponent(o.id)+'/'+action,{});
-       await load();say(result.status==='paid'?'已核实付款与权益':'未确认付款，未补发');
-     });
-   }
- }
- for(const issue of data.issues){
-   const p=document.createElement('p');p.textContent=issue.order_id+' · '+issue.reason;node('issues').append(p);
- }
- say('查询到 '+data.orders.length+' 笔订单，'+data.issues.length+' 项差异待处理');
-}
-node('search').onsubmit=run(load);
-node('statement').onsubmit=run(async()=>{
- const file=node('bill').files[0];if(file.size>2000000)throw Error('账单文件超过 2 MB');
- const lines=(await file.text()).trim().split(/\r?\n/);
- if(lines.shift()!=='id,tradeId,priceFen')throw Error('账单表头不符');
- const rows=lines.map(line=>{
-   if(!/^[a-f0-9]{32},[\w-]{1,100},[0-9]+$/.test(line))throw Error('账单格式错误');
-   const [id,tradeId,value]=line.split(',');return {id,tradeId,priceFen:Number(value)};
- });
- await request('reconcile',{...Object.fromEntries(new FormData(node('statement'))),rows});
- await load();
-});
-</script></body></html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>衣先知 · 运营中心</title>
+<link rel="stylesheet" href="/ops/console.css">
+<script defer src="/ops/console.js"></script>
+</head>
+<body>
+<section id="login">
+  <div class="welcome">
+    <div class="poster">
+      <div class="brand"><span><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#hanger"></use></svg></span>衣先知</div>
+      <svg class="illustration" viewBox="0 0 480 415" aria-hidden="true">
+        <circle cx="236" cy="226" r="174" fill="#fff58a"/>
+        <g fill="none" stroke="#1b1d1b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 57H468M122 57V10m226 47V10M115 102q0-14 13-18c17-6 16-24 1-27q-17-3-17 13M115 102 22 151q-8 6 1 9h188q9-4 0-10z"/>
+        <g transform="rotate(7,323,171)"><path d="M304 109q1-25 19-26c21-3 19-28 0-28q-14 0-14 15M304 109l-110 53 225 3Z"/>
+        <path fill="#272a29" d="M267 121l-74 25-49 162 52 15 25-85 1 130h166l-2-130 25 85 51-16-47-161-74-25-36 38Z"/>
+        <path stroke="#ffffff" stroke-width="2" d="m266 127 36 44 39-43M306 173l-1 191m26-150h39v45h-39zM220 236l-1-73m168 73v-72"/>
+        <path stroke="#fff958" stroke-width="6" d="M294 212v1m0 42v1m0 42v1m0 42v1"/></g>
+        <path fill="white" d="M92 112l-68 33-19 72 47 19 13-33-9 146 152-3-14-139 20 27 45-27-38-71-73-26q-21 45-56 2Z"/>
+        <path stroke-width="2.3" d="M84 119q35 56 70-1M19 207l35 16m164 0 34-21M59 334l145-1M65 206l-3-54m131 56-3-57"/>
+        <path d="M83 193h27l-13 18z" fill="#fff958"/>
+        </g>
+      </svg>
+      <p>运营中心</p>
+    </div>
+    <form id="signIn">
+      <div class="compact-brand"><div class="brand"><span><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#hanger"></use></svg></span>衣先知</div></div>
+      <h1>登录工作台</h1>
+      <p class="muted">使用分配给你的管理凭证访问。</p>
+      <label for="secret">管理凭证</label>
+      <input id="secret" type="password" placeholder="输入管理令牌" autocomplete="off" required spellcheck="false">
+      <output class="error" id="loginError" role="alert"></output>
+      <button class="primary" id="enter">进入运营中心 <svg class="i" aria-hidden="true"><use href="/ops/marks.svg#right"></use></svg></button>
+      <small><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#lock"></use></svg> 凭证仅用于当前页面，刷新后需重新登录。</small>
+    </form>
+  </div>
+</section>
+<div id="shell" hidden>
+  <button id="shade" aria-label="收起菜单"></button>
+  <aside id="rail">
+    <div class="brand"><span><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#hanger"></use></svg></span>衣先知</div>
+    <nav id="nav" aria-label="工作台菜单">
+      <div>经营分析</div>
+      <button data-page="home"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#home"></use></svg>经营概览</button>
+      <button data-page="ai"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#ai"></use></svg>AI 用量</button>
+      <div>业务管理</div>
+      <button data-page="services"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#services"></use></svg>服务管理</button>
+      <button data-page="orders" data-level="operator"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#orders"></use></svg>订单管理</button>
+      <button data-page="bill" data-level="admin"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#bill"></use></svg>账单核对</button>
+      <button data-page="support" data-level="operator"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#support"></use></svg>用户反馈<span id="supportBadge" hidden></span></button>
+      <div data-level="operator">系统</div>
+      <button data-page="log" data-level="operator"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#log"></use></svg>操作记录</button>
+    </nav>
+    <div class="account"><b id="avatar"></b><div><strong id="who"></strong><small id="role"></small></div>
+    <button class="icon" id="exit" title="退出登录" aria-label="退出登录"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#exit"></use></svg></button></div>
+  </aside>
+  <main>
+    <header class="top"><button class="icon" id="menu" aria-controls="rail" aria-expanded="false" aria-label="打开菜单"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#menu"></use></svg></button><span class="crumb">运营中心 <svg class="i" aria-hidden="true"><use href="/ops/marks.svg#arrow"></use></svg> <b id="crumb"></b></span>
+      <span id="updated" role="status"></span><button id="refresh" class="icon" title="刷新数据" aria-label="刷新数据"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#refresh"></use></svg></button>
+    </header>
+    <div id="main">
+      <div class="page-title"><h1 id="title"></h1>
+        <div id="period" hidden>
+          <div class="switch" id="ranges"><button data-days="1">今日</button><button data-days="7">近 7 天</button><button data-days="30">近 30 天</button></div>
+          <button class="btn" id="dates"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#calendar"></use></svg><span>自选日期</span></button>
+          <button id="export" class="primary"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#export"></use></svg>导出报表</button>
+        </div>
+      </div>
+      <div id="error" class="notice" role="alert" hidden></div>
+      <section id="view" aria-busy="false"></section>
+    </div>
+  </main>
+</div>
+<dialog id="modal" aria-labelledby="modalHeading"><form id="modalForm">
+  <div class="row"><h2 id="modalHeading"></h2><button class="icon" type="button" id="close" aria-label="关闭"><svg class="i" aria-hidden="true"><use href="/ops/marks.svg#close"></use></svg></button></div>
+  <div id="modalBody"></div><output class="error" id="modalError" role="alert"></output>
+  <div class="dialog-actions"><button type="button" class="btn" id="cancel">取消</button><button class="primary" id="confirm">确认</button></div>
+</form></dialog>
+<output role="status" id="toast" hidden></output>
+</body></html>
