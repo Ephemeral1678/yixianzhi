@@ -1,6 +1,6 @@
 # 数据库与数据字典
 
-更新：2026-12-22。SQLite user_version=7；同步 syncVersion=2；业务 dataVersion=4。三个版本独立。来源：[database.js](../../server/database.js)。
+更新：2026-12-22。SQLite user_version=8；同步 syncVersion=2；业务 dataVersion=4。三个版本独立。来源：[database.js](../../server/database.js)。
 
 ## 存储布局
 
@@ -112,3 +112,7 @@ support 表以 id 为主键，owner 和 created_at 有联合索引。order_id �
 | ops_audit | id 为递增行标识。actor、role、action、subject、before_value、after_value、reason、created_at 记录操作和对象。变更服务与写入审计同事务提交。客服消息和凭证不复制到日志 |
 
 报表从 orders 的支付时间与订单快照聚合，不双写营收表。AI 用量读取 ai_usage、ai_operations、credit_usage。新增索引覆盖已支付订单的 paid_at、订单创建时间、任务创建和最近更新时间、未回复反馈。不向 Android 账号同步运营表。
+
+## SQLite 8 体验支付
+
+[checkout-records.sql](../../server/checkout-records.sql) 添加 checkout_records。seq 为分页游标，id 为独立 XP- 记录号。owner、generation、request_id 联合唯一，channel 为所选方式，plan 保存档位快照，price_fen 保存所选标价，created_at 为完成时间。实付恒为零，无渠道凭据，也无任何真实订单、权益或结算关系。账号注销时由 users 外键级联删除，汇总随之更新。服务端数据库备份包含此表，客户端衣橱导入导出不包含。

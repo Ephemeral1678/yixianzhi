@@ -18,7 +18,7 @@
 | DM_ACCESS_KEY_ID、DM_ACCESS_KEY_SECRET、DM_ACCOUNT、DM_ENDPOINT | 阿里云 DirectMail 发信（未配置 SMTP 时的备用）。两者都缺少时登录发送验证码返回 503，不返回验证码 |
 | ALLOWED_ORIGINS、TRUST_PROXY | 额外允许的浏览器来源用逗号分隔。Android 来源内置。Compose 仅信任固定 Caddy IP 172.29.86.2/32，网络冲突时一并更改网段、地址和信任设置 |
 | ADMIN_TOKEN | 独立管理员令牌，24～512 个可打印非空白 ASCII 字符。仅通过 Bearer 请求头传递 |
-| PAYMENT_PREVIEW | 默认 auto。未签约商户时允许查看付款方式，设为 off 关闭。详见 [收银台说明](../modules/m5-billing.md) |
+| PAYMENT_PREVIEW | 默认 auto。未签约商户时允许完成零实付流程并记录，设为 off 关闭。详见 [收银台说明](../modules/m5-billing.md) |
 | OPS_ACCOUNTS_JSON | 可选的后台人员与角色列表。管理路径、共享云主机部署及回退见 [M6 运营中心](../modules/m6-operations.md) |
 | MEDIA_QUOTA_MB | 默认每账号 200 MiB，单张最多 3 MiB |
 | PAY_PUBLIC_ORIGIN | HTTPS 公网根地址，无末尾斜杠。渠道回调位于 /api/payments/wechat 和 /api/payments/alipay |
@@ -87,7 +87,7 @@ $env:APP_API_ORIGIN = 'https://wardrobe.example.org'
 
 ## 1.7.0 上线前配置
 
-- 更新前备份数据库和私有图片目录，在副本上验证恢复。先升级服务到 SQLite 7，再使用支持 dataVersion 4 的客户端。旧版同步被拒绝时不要删除原设备数据。
+- 更新前备份数据库和私有图片目录，在副本上验证恢复。先升级服务到 SQLite 8，再使用支持 dataVersion 4 的客户端。旧版同步被拒绝时不要删除原设备数据。
 - SERVICE_OPERATOR、SUPPORT_EMAIL 应填写实际运营方和可收信的客服邮箱。用户可以从设置或订单提交反馈，运营人员在 /ops 查询后回复。发布前按实际供应商和留存策略复核帮助页协议及隐私说明。
 - 模板采用 MEMBERSHIP_SALES=off，完成渠道和模型联调后设为 on 并重启。关闭时会阻止新购、续费和继续发起支付。出现上游故障时可手动暂停，不影响已付款查单和到账。开启前配置真实模型和渠道，完成商户测试。服务端也会检查配额、预算和近期连续失败，不能据此保证上游一直可用。
 - WEATHER_CONTACT 留空关闭天气查询。启用前填可联系的邮箱或 HTTPS 页面，作为请求 User-Agent 中的部署者信息。前端在用户打开首页或使用选搭功能时经 Android 系统定位授权读取设备位置，四舍五入到两位小数后发送 `lat/lon` 到 `/api/weather`；后端校验范围并按取整坐标缓存、合并请求，再请求 [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation)。遵守[使用要求](https://api.met.no/doc/TermsOfService)，保留 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名和取整说明（首页不显示来源行，归属说明放在帮助页）。天气缓存至 HTTP Expires 与一小时两者中较晚的时间，失败后等待五分钟；不保存精确坐标到数据库或日志。Android 需 `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` 权限，拒绝定位时仍可只按场景搭配。

@@ -27,6 +27,7 @@ function install(app,api){
     const next=rows.length>40?rows[39].id:null;
     res.json({entries:rows.slice(0,40),next});
   }));
+  app.post('/api/ops/checkout-records/search',operator,api((req,res)=>res.json(require('../checkout-records').search(req.body||{},req.staff))));
   app.get('/api/ops/orders',operator,api((req,res)=>res.json(reports.orders(req.query,req.staff))));
   app.post('/api/ops/orders/search',operator,api((req,res)=>res.json(reports.orders(req.body||{},req.staff))));
 }

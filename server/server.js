@@ -17,6 +17,7 @@ app.use(billingRoutes.router);
 app.use('/api/ops',require('./ops/access').identify);
 app.use('/api/ops/reconcile',require('./ops/access').admin,express.json({limit:'2mb'}));
 app.use('/api/ops',express.json({limit:'16kb'}));
+app.use('/api/checkout-records',express.json({limit:'4kb'}));
 app.use(express.json({limit:'30mb'}));
 const route=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res)).catch(next);
 const token=req=>(req.headers.authorization||'').replace(/^Bearer\s+/i,'');

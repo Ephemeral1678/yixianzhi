@@ -69,23 +69,22 @@ function reconcile({date,channel,rows}={}){
     return {checked:rows.length,issues};
   });
 }
-// A display-only cashier is available before a merchant is registered. Never infer it from a payment failure.
-function checkoutMode(owner,plans,gateways,state){
-  if(Object.values(gateways).some(Boolean))return state.available?'live':'closed';
-  if((process.env.PAYMENT_PREVIEW||'auto')!=='auto'||process.env.WX_MCH_ID||process.env.ALI_SELLER_ID||
-    !plans.length||!services.setting('sales').enabled)return 'closed';
-  const pending=db.prepare("SELECT 1 FROM orders WHERE owner=? AND generation=? AND status='pending' LIMIT 1").get(owner,require('./auth').generation(owner));
-  return pending?'closed':'preview';
-}
+const preview=require('./checkout-records');
 function install(app,login){
+  app.post('/api/checkout-records',login,api((req,res)=>{
+    const {receipt,reused}=preview.submit(req.userEmail,req.body);
+    res.status(reused?200:201).json({receipt});
+  }));
+  app.get('/api/checkout-records',login,api((req,res)=>res.json({records:preview.mine(req.userEmail)})));
   app.get('/api/membership',login,api((req,res)=>{
     const owner=req.userEmail,plans=services.listPlans(),gateways=channels(),state=sale(owner);
-    res.json({account:b.account(owner),plans,channels:gateways,sale:state,ai:aiStatus(owner),checkoutMode:checkoutMode(owner,plans,gateways,state)});
+    const checkoutMode=preview.mode(owner,plans,gateways,state.available);
+    res.json({account:b.account(owner),plans,channels:gateways,sale:state,ai:aiStatus(owner),checkoutMode,canRecordCheckout:checkoutMode==='preview'});
   }));
   app.get('/api/orders',login,api((req,res)=>{
     const owner=req.userEmail,g=require('./auth').generation(owner);
     const orders=db.prepare('SELECT * FROM orders WHERE owner=? AND generation=? ORDER BY created_at DESC').all(owner,g);
-    res.json({orders:orders.map(o=>({...b.view(o),listed:services.listed(b.plans.find(p=>p.id===JSON.parse(o.plan).id))})),account:b.account(owner),channels:channels(),sale:sale(req.userEmail),ai:aiStatus(req.userEmail)});
+    res.json({checkoutRecords:preview.mine(owner),orders:orders.map(o=>({...b.view(o),listed:services.listed(b.plans.find(p=>p.id===JSON.parse(o.plan).id))})),account:b.account(owner),channels:channels(),sale:sale(req.userEmail),ai:aiStatus(req.userEmail)});
   }));
   app.post('/api/orders',login,api((req,res)=>{
     requireSale(req.userEmail);

@@ -47,7 +47,7 @@ function overview(query,now=Date.now()){
   const previousStart=start-(end-start);
   return {from,to,asOf:now,today:dateOf(now),series,totals:totals(start,end),
     previous:{...totals(previousStart,start),from:dateOf(previousStart),to:dateOf(start-1)},
-    plans,channels,tasks,credits,suppliers,pending,budget};
+    plans,channels,tasks,credits,suppliers,pending,budget,checkout:require('../checkout-records').summary(start,end)};
 }
 function redact(email){
   if(email.startsWith('deleted:'))return '已注销';

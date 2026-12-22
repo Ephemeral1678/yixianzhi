@@ -58,7 +58,7 @@ const LocalState = window.LocalState = {
     this.record.state.account={...(this.record.state.account||{}),email,token};await this.persist();
     Store._cache=null;
   },
-  async erase(){await this.drain();await this.flush();this.locked=true;this.epoch++;CloudSync.reset();const key=this.key;localStorage.removeItem('yxz-pay:'+key);
+  async erase(){await this.drain();await this.flush();this.locked=true;this.epoch++;CloudSync.reset();const key=this.key;localStorage.removeItem('yxz-pay:'+key);localStorage.removeItem('yxz-checkout:'+key);
     await new Promise((ok,no)=>{const tx=this.db.transaction(['snapshots','media'],'readwrite');for(const name of ['snapshots','media']){const r=tx.objectStore(name).openCursor();r.onsuccess=()=>{const c=r.result;if(c){if(c.key===key||String(c.key).startsWith(key+'|'))c.delete();c.continue();}};}tx.oncomplete=ok;tx.onerror=()=>no(tx.error);});
     MediaCache.reset();localStorage.removeItem('yxz-active-account');try{sessionStorage.removeItem('yxz-nav-stack');}catch{}location.replace('login.html');
   },

@@ -68,8 +68,10 @@ INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [
 
 | 方法与路径 | 输入与响应 |
 |---|---|
-| GET /api/membership | account、在售档位 plans、channels、sale、ai、checkoutMode。checkoutMode 可能为 preview（仅展示，sale.available 仍为 false）、live（服务器允许销售）、closed（关闭）。客户端不凭该字段授权付款。ai.byKind 分别返回 TRYON 与 RECOMMEND 的 available 和不可用原因。account 含 type、plan、remaining、limit、held、startsAt、endsAt、renewals |
+| GET /api/membership | account、在售档位 plans、channels、sale、ai、checkoutMode。checkoutMode 可能为 preview（canRecordCheckout=true，实付为零，sale.available 为 false）、live（服务器允许销售）、closed（关闭）。客户端不凭该字段授权付款。ai.byKind 分别返回 TRYON 与 RECOMMEND 的 available 和不可用原因。account 含 type、plan、remaining、limit、held、startsAt、endsAt、renewals |
 | GET /api/orders | 本账号当前代次的 orders、account、channels、sale、ai。订单的 listed 表示原档位是否仍上架 |
+| POST /api/checkout-records | 登录用户提交 requestId、planId、credits、priceFen 和 channel。仅 preview 状态可新增，创建 201，原请求重放 200，返回 receipt。参数冲突或停用 409。每账号代次每分钟 10 笔、24 小时 60 笔，限频 429。实付 paidFen 恒为零 |
+| GET /api/checkout-records | 当前用户当前代次最近 50 条 records。GET /api/orders 用 checkoutRecords 独立返回相同列表 |
 | POST /api/orders | planId、priceFen、channel（wechat 或 alipay）、requestId。返回订单快照，同一请求号和参数返回同一订单 |
 | POST /api/orders/:id/pay | 仅待支付可用。返回当前渠道 SDK 调用参数，客户端不能据此确认已付 |
 | POST /api/orders/:id/check | 服务端主动核验，返回 order、account。未付订单在 2.5 秒内重复查单读当前状态 |
@@ -87,6 +89,7 @@ INSPECT/CUTOUT/TRYON 的完整输入、检查凭据和本地 adapter 信封见 [
 |---|---|
 | GET /api/ops/session | 有效管理凭证返回 name 和 role。凭证无效为 403 OPS_AUTH，权限不足为 403 OPS_ROLE |
 | GET /api/ops/overview | 只读及以上。from、to 为北京时间 YYYY-MM-DD，首尾均包含，默认近 7 天，最多 93 天。返回 totals、previous、series、plans、channels、tasks、credits、suppliers、pending、budget。金额字段 Fen 为人民币分，模型预留与预算以微美元计 |
+| POST /api/ops/checkout-records/search | 运营及以上。可选 id、channel、from、to、before。按北京时间完成日期筛选，返回 records 和 next。看板 overview.checkout 另列 count 和 selectedFen，不计入营收 |
 | GET /api/ops/services | 只读及以上。services 每项返回 key、name、enabled、version、updatedAt、blocked、ready、reason。另有 channels 和 salesReason。enabled 表示运营设置，ready 表示结合部署与依赖后的状态 |
 | POST /api/ops/services/:key | 运营及以上。提交 enabled 布尔值、version 非负整数、reason 1～160 字。返回 updated 和新服务列表。过期或无变化返回 409 OPS_CONFLICT，部署禁止开启返回 409 DEPLOYMENT_DISABLED |
 | POST /api/ops/orders/search | 运营及以上。与 GET /api/ops/orders 同字段，使用 JSON 避免邮箱写入 URL。basis 为 created 或 paid，默认 paid。每页最多 500 笔，下一页传 before=next。运营仅见脱敏邮箱，不返回渠道交易号 |

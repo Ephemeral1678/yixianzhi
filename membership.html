@@ -24,7 +24,7 @@
 <div class="paybar" hidden>
   <div><small>合计</small><strong id="total"></strong></div>
   <button id="buy" class="btn btn-primary" disabled>立即支付</button>
-  <button id="viewCheckout" class="btn btn-primary" hidden>查看付款方式</button>
+  <button id="viewCheckout" class="btn btn-primary" hidden>去支付</button>
 </div>
 </section>
 <section id="orders" hidden><h2>我的订单</h2><div id="orderRows"></div></section>
@@ -65,19 +65,33 @@
   <b id="choiceName"></b>
   <section id="chooseMethod">
     <fieldset id="viewMethods"><legend>选择付款方式</legend></fieldset>
-    <p class="payment-state">支付暂未开放</p>
+    <p class="payment-state">本次不扣款，不增加次数。</p>
     <button id="reviewChoice" class="btn btn-primary">核对明细</button>
   </section>
   <section id="paymentDetails" hidden>
     <dl>
       <div><dt>商品</dt><dd>衣先知 · AI 次数包</dd></div>
-      <div><dt>可用次数</dt><dd id="choiceCredits"></dd></div>
+      <div><dt>套餐次数</dt><dd id="choiceCredits"></dd></div>
       <div><dt>有效期</dt><dd>长期有效</dd></div>
       <div><dt>付款方式</dt><dd id="choiceChannel"></dd></div>
     </dl>
-    <p class="payment-state">支付暂未开放，未扣款</p>
+    <p class="payment-state">本次不扣款，不增加次数。</p>
+    <p class="choice-error" role="alert" id="choiceError"></p>
+    <button id="submitChoice" class="btn btn-primary">确认支付 ¥0.00</button>
+  </section>
+  <section id="checkoutResult" hidden aria-live="polite">
+    <div class="receipt-icon"><svg viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="currentColor" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 20 7 7 15-15"/></svg></div>
+    <h3>支付流程已完成</h3>
+    <p class="receipt-paid">实付 <strong>¥0.00</strong></p>
+    <dl>
+      <div><dt>所选套餐</dt><dd id="receiptPlan"></dd></div>
+      <div><dt>付款方式</dt><dd id="receiptMethod"></dd></div>
+      <div><dt>完成时间</dt><dd id="receiptTime"></dd></div>
+      <div><dt>记录号</dt><dd id="receiptId"></dd></div>
+    </dl>
+    <p class="payment-state" id="receiptNote"></p>
     <button id="finishChoice" class="btn btn-primary">完成</button>
   </section>
 </dialog></main>
-<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/checkout.js","js/pages/membership.js"]</script>
+<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/checkout.js","js/checkout-client.js","js/pages/membership.js"]</script>
 <script src="js/bootstrap.js" defer></script></body></html>

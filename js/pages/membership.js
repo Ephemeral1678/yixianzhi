@@ -9,7 +9,10 @@
   let sale={},channels={},account,selected,order,busy=false,requestId,attemptChannel,checking=false,seq=0;
   let canView=false;
   const allowed=()=>canView&&current()&&!busy&&!checking&&!dialog.open&&!el('plans').hidden&&!localStorage.getItem(pendingKey);
-  const preview=CheckoutUI.preview(allowed);
+  const recordKey='yxz-checkout:'+key;
+  const generation=LocalState.record.generation||0;
+  const confirmChoice=checkoutSubmitter(api,recordKey,generation);
+  const preview=CheckoutUI.preview(allowed,confirmChoice);
   el('viewCheckout').onclick=()=>preview.open(selected);
   const message=text=>{el('notice').textContent=text;};
   const showError=e=>{if(current()){message(e.message);toast(e.message);}};
@@ -35,7 +38,7 @@
     el('buy').disabled=canView||!sale.available||pending;
     el('buy').textContent=sale.available?'立即支付':'暂停购买';
     el('viewCheckout').hidden=!canView;
-    el('timing').textContent=pending?'有一笔支付待确认，请先在我的订单中查询。':canView?'支付暂未开放，可先查看付款方式。':sale.available?timing():sale.reason;
+    el('timing').textContent=pending?'有一笔支付待确认，请先在我的订单中查询。':canView?'本次不扣款，不增加次数。':sale.available?timing():sale.reason;
   }
   function openSheet(o){
     if(canView||!current()||!sale.available)return;const pending=localStorage.getItem(pendingKey);if(pending&&pending!==o?.id){toast('请先在我的订单查询待确认款项');return;}if(busy||checking){toast('正在核对上一笔支付，请稍候');return;}
@@ -55,9 +58,22 @@
     el('paymentHint').textContent=!native?'请在衣先知 Android 应用内支付。':!first?'支付服务暂不可用，请稍后再试。':'';
     dialog.showModal();
   }
-  function showOrders(orders){
+  function showOrders(orders,records=[]){
     const root=el('orderRows');root.replaceChildren();
-    if(!orders.length)text(root,'p','还没有订单');
+    if(!orders.length&&!records.length)text(root,'p','还没有订单');
+    if(records.length){
+      text(root,'h3','体验支付记录');
+      for(const r of records){
+        const card=text(root,'div','');card.className='receipt-row';
+        const head=text(card,'div','');head.className='order-top';
+        text(head,'b',r.plan.name+' · '+r.plan.credits+' 次');
+        text(head,'b','实付 ¥0.00');
+        text(card,'p',(r.channel==='wechat'?'微信支付':'支付宝')+' · 标价 '+amount(r.priceFen)+' · '+date(r.createdAt));
+        text(card,'p','记录号 '+r.id).className='receipt-ref';
+      }
+      text(root,'p','以上记录未扣款，不增加可用次数。');
+      if(orders.length)text(root,'h3','购买订单');
+    }
     for(const o of orders){
       const row=text(root,'div','');row.className='order';
       const head=text(row,'div','');head.className='order-top';
@@ -96,10 +112,10 @@
       const data=await api(view==='orders'?'/api/orders':'/api/membership');
       if(!current()||seq!==run)return;
       sale=data.sale||{reason:'请升级服务后购买'};channels=data.channels;
-      canView=view==='plans'&&data.checkoutMode==='preview'&&sale.available===false&&
+      canView=view==='plans'&&data.canRecordCheckout===true&&data.checkoutMode==='preview'&&sale.available===false&&
         channels?.wechat===false&&channels?.alipay===false&&!!data.plans?.length&&!localStorage.getItem(pendingKey);
       if(sale.available&&(!native||!Object.values(channels).some(Boolean)))sale={available:false,reason:!native?'请在 Android 应用内购买。':'支付渠道暂不可用。'};showAccount(data.account,data.ai);
-      if(view==='usage')await usage(run);else if(view==='orders')showOrders(data.orders);
+      if(view==='usage')await usage(run);else if(view==='orders')showOrders(data.orders,data.checkoutRecords);
       else{
         el('rates').textContent=data.plans.map(p=>p.name+' '+amount(p.priceFen)+'，'+p.credits+' 次').join('。');
         showPlans(data.plans);

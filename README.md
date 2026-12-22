@@ -6,11 +6,11 @@
 
 ## 运营中心
 
-服务端部署后，在同域 /ops 打开[运营中心](documents/modules/m6-operations.md)。管理员可分配只读或运营凭证，查看支付趋势、次数包销量和模型预留，管理服务上下架、订单核验、反馈及操作记录。首次启动升级到 SQLite 7，升级前请验证数据库和图片备份。管理资源独立于 APK。
+服务端部署后，在同域 /ops 打开[运营中心](documents/modules/m6-operations.md)。管理员可分配只读或运营凭证，查看支付趋势、次数包销量和模型预留，管理服务上下架、订单核验、反馈及操作记录。首次启动升级到 SQLite 8，升级前请验证数据库和图片备份。管理资源独立于 APK。
 
 ## 收银台
 
-在会员中心选择次数包，未开通商户时可以查看微信支付和支付宝的付款明细。运行 npm run build:checkout 生成可离线打开的 artifacts/checkout/yixianzhi-checkout.html。适用条件见[会员与收银台](documents/modules/m5-billing.md)。
+未开通商户时可在会员中心完成零实付流程，服务端保存独立记录，运营在 /ops 的“体验支付”中查询。运行 npm run start:checkout 并打开 artifacts/checkout/open-live.html 可以在本机使用隔离的临时服务器联动展示。单独使用 npm run build:checkout 生成的离线 HTML 不上传记录。详见[会员与收银台](documents/modules/m5-billing.md)。
 
 ## 开发
 

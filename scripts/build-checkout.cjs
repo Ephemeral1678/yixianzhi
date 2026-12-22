@@ -9,6 +9,7 @@ function extract(re){
   return part[0];
 }
 const plans=JSON.stringify(JSON.parse(read('server/plans.json')).filter(p=>p.enabled!==false)).replace(/</g,'\\u003c');
+function buildPage(connected=false){
 const content=[
 '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">',
 '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'">',
@@ -25,13 +26,21 @@ extract(/<section id="plans" hidden>[\s\S]*?<\/section>/).replace('id="plans" hi
 extract(/<template id="paymentMethods"[\s\S]*?<\/template>/),
 extract(/<dialog aria-labelledby="checkoutTitle"[\s\S]*?<\/dialog>/),'</main><script>',
 read('js/checkout.js'),
+connected?[read('js/checkout-client.js'),read('scripts/checkout-local-ui.js')].join('\n'):[
 'const list='+plans+';let selected;const sheet=CheckoutUI.preview(()=>!!selected);',
 'CheckoutUI.plans(list,null,p=>{selected=p;});',
 'document.querySelector(".paybar").hidden=!selected;',
-'document.getElementById("timing").textContent=selected?"支付暂未开放，可先查看付款方式。":"暂无在售次数包。";',
+'document.getElementById("timing").textContent=selected?"本次不扣款，不增加次数。":"暂无在售次数包。";',
 'const viewButton=document.getElementById("viewCheckout");viewButton.hidden=false;viewButton.onclick=()=>sheet.open(selected);',
+].join('\n'),
 '</script></body></html>'
 ].join('\n');
+return connected?content.replace("default-src 'none';", "default-src 'none'; connect-src 'self';"):content;
+}
+module.exports=buildPage;
+if(require.main===module){
+const content=buildPage();
 fs.mkdirSync(dest,{recursive:true});
 fs.writeFileSync(path.join(dest,'yixianzhi-checkout.html'),content);
 console.log('Built artifacts/checkout/yixianzhi-checkout.html');
+}

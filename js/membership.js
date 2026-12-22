@@ -2,9 +2,9 @@ const Membership = (() => {
   const limit='次数已用完';
   const date=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
   const amount=fen=>'¥'+(fen/100).toFixed(2).replace(/\.00$/,'');
-  async function api(path,body){
+  async function api(path,body,signal){
     const epoch=LocalState.epoch,key=LocalState.key;
-    const r=await AppAPI.request(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+    const r=await AppAPI.request(path,body?{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
     const data=await r.json();
     if(epoch!==LocalState.epoch||key!==LocalState.key||LocalState.locked)throw Error('账号已切换');
     if(!r.ok)throw Error(data.error||'暂时无法查询，请稍后重试');

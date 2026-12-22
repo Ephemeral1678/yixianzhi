@@ -89,7 +89,7 @@ test('两人同时改开关只有一次生效，写操作有审计，部署硬�
     assert.equal(svc.setting('sales').version,1);
   }finally{process.env.MEMBERSHIP_SALES='on';await change('sales',true);}
   await data('ops/services/ai.UNKNOWN',operator,{version:0,enabled:false,reason:'测试'},404);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version,7);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version,8);
 });
 test('下架拦住新购、旧单和已发起但尚未返回的支付参数，仍能确认到账且不重复发放',async()=>{
   const u=user(),o=b.create(u.email,opts()),url='orders/'+o.id;
@@ -159,7 +159,7 @@ test('含订单和反馈的 v6 临时库可直接升级，再次启动保留服�
   fs.mkdirSync(dir);
   const old=new DatabaseSync(path.join(dir,'yixianzhi.sqlite'));
   // v7 only adds operator tables and report indexes. Rebuild the pre-upgrade tables, with no operator objects.
-  for(const row of db.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'ops_%' ORDER BY rowid").all())old.exec(row.sql);
+  for(const row of db.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'ops_%' AND name!='checkout_records' ORDER BY rowid").all())old.exec(row.sql);
   old.exec('PRAGMA user_version=6');
   const email='upgrade@example.com';
   old.prepare('INSERT INTO orders(id,owner,generation,request_id,channel,plan,price_fen,created_at) VALUES(?,?,?,?,?,?,?,?)')
@@ -171,7 +171,7 @@ test('含订单和反馈的 v6 临时库可直接升级，再次启动保留服�
   });
   restart("const svc=require('./server/ops/services');svc.change({name:'ops',role:'operator'},'sales',{enabled:false,version:0,reason:'test'})");
   const stats=JSON.parse(restart("const {db}=require('./server/database');console.log(JSON.stringify([db.prepare('PRAGMA user_version').get().user_version,db.prepare('SELECT price_fen FROM orders').get().price_fen,db.prepare('SELECT count(*) n FROM support').get().n,db.prepare('SELECT count(*) n FROM ops_audit').get().n,require('./server/ops/services').setting('sales').enabled]))"));
-  assert.deepEqual(stats,[7,1500,1,1,false]);
+  assert.deepEqual(stats,[8,1500,1,1,false]);
 });
 
 test('未签约商户只开放只读收银台，单渠道、停购、全部下架及本人跨设备待付均不降级为预览',async()=>{
@@ -215,5 +215,61 @@ test('未签约商户只开放只读收银台，单渠道、停购、全部下�
     pay.ready=originalReady;pay.requireReady=originalRequire;
     for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
     for(const k of ['sales',...b.plans.map(p=>'plan.'+p.id)])if(!svc.setting(k).enabled)await change(k,true);
+  }
+});
+
+test('体验付款同一动作只记录一次，实付与权益始终为零，停用后仍能找回旧回执',async()=>{
+  const a=user(),bUser=user();
+  const ready=pay.ready;
+  const purchase={...opts(),credits:50};
+  const original=b.account(a.email);
+  const count=t=>db.prepare('SELECT count(*) n FROM '+t).get().n;
+  const real=['orders','subscriptions','payment_receipts','credit_usage','ai_usage','reconciliation'];
+  const start=real.map(count);
+  const previous=(await data('ops/overview',admin)).totals;
+  try{
+    pay.ready=()=>false;
+    await data('checkout-records',viewer,purchase,401);
+    for(const payload of [{priceFen:1},{credits:800},{channel:'cash'},{owner:bUser.email},{status:'paid'},{paidFen:1500}]){
+      const r=await api('checkout-records',a.token,{...purchase,...payload});
+      assert.ok([400,409].includes(r.status));
+    }
+    const replies=await Promise.all([1,2,3].map(()=>api('checkout-records',a.token,purchase)));
+    assert.deepEqual(replies.map(r=>r.status).sort(),[200,200,201]);
+    const records=await Promise.all(replies.map(async r=>(await r.json()).receipt));
+    const first=records[0];
+    assert.equal(new Set(records.map(r=>r.id)).size,1);
+    assert.match(first.id,/^XP-[A-F0-9]{20}$/);assert.equal(first.paidFen,0);
+    assert.equal(first.plan.priceFen,1500);assert.equal(first.plan.credits,50);
+    await data('checkout-records',a.token,{...purchase,channel:'wechat'},409);
+    assert.equal((await data('checkout-records',bUser.token)).records.length,0);
+    assert.equal((await data('orders',a.token)).checkoutRecords[0].id,first.id);
+    await data('ops/checkout-records/search',viewer,{},403);
+    await data('ops/checkout-records/search',a.token,{},403);
+    const ops=await data('ops/checkout-records/search',operator,{id:first.id});
+    assert.equal(ops.records.length,1);assert.ok(!JSON.stringify(ops).includes(a.email));
+    assert.equal((await data('ops/checkout-records/search',admin,{id:first.id})).records[0].owner,a.email);
+    assert.equal((await data('ops/checkout-records/search',operator,{channel:'wechat',id:first.id})).records.length,0);
+    await data('ops/orders/'+first.id+'/reissue',admin,{},404);
+    await data('orders/'+first.id+'/pay',a.token,{},404);
+    const summary=await data('ops/overview',viewer);
+    assert.deepEqual(summary.totals,previous);assert.deepEqual(summary.checkout,{count:1,selectedFen:1500});
+    await change('plan.basic',false);
+    assert.equal((await data('checkout-records',a.token,purchase)).receipt.id,first.id);
+    await data('checkout-records',a.token,{...purchase,requestId:crypto.randomUUID()},409);
+    await change('plan.basic',true);
+    pay.ready=()=>true;
+    assert.equal((await data('checkout-records',a.token,purchase)).receipt.id,first.id);
+    await data('checkout-records',a.token,{...purchase,requestId:crypto.randomUUID()},409);
+    pay.ready=()=>false;
+    for(let i=0;i<9;i++)await data('checkout-records',a.token,{...purchase,requestId:crypto.randomUUID()},201);
+    await data('checkout-records',a.token,{...purchase,requestId:crypto.randomUUID()},429);
+    assert.equal((await data('checkout-records',a.token,purchase)).receipt.id,first.id);
+    assert.deepEqual(b.account(a.email),original);assert.deepEqual(real.map(count),start);
+    auth.remove(a.email);
+    assert.equal((await data('ops/checkout-records/search',admin,{id:first.id})).records.length,0);
+  }finally{
+    pay.ready=ready;
+    if(!svc.setting('plan.basic').enabled)await change('plan.basic',true);
   }
 });

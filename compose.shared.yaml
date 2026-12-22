@@ -3,7 +3,7 @@
 name: yixianzhi
 services:
   yixianzhi:
-    image: yixianzhi:1.7.0-ops.2
+    image: yixianzhi:1.7.0-ops.3
     build: .
     restart: unless-stopped
     cpus: 1.0
@@ -22,7 +22,7 @@ services:
   backups:
     # Enable with --profile backups after planning disk space and retention.
     profiles: [backups]
-    image: yixianzhi:1.7.0-ops.2
+    image: yixianzhi:1.7.0-ops.3
     restart: unless-stopped
     command: ["node","scripts/backup.cjs","schedule"]
     healthcheck:

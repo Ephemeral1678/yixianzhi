@@ -34,10 +34,14 @@ async function flow(page,name){
   await sheet.locator('[value=alipay]').check();await capture(page,name+'-methods');
   await page.click('#reviewChoice');
   assert.equal(await page.innerText('#choiceChannel'),'支付宝');assert.match(await page.innerText('#choiceCredits'),/120/);
-  assert.match(await page.innerText('#paymentDetails'),/未扣款/);await capture(page,name+'-details');
+  assert.match(await page.innerText('#paymentDetails'),/不扣款/);await capture(page,name+'-details');
   await page.click('#editChoice');assert.equal(await sheet.locator('[value=alipay]').isChecked(),true);
   await sheet.locator('[value=wechat]').check();await page.click('#reviewChoice');
   assert.equal(await page.innerText('#choiceChannel'),'微信支付');
+  await page.click('#submitChoice');await page.waitForSelector('#checkoutResult');
+  assert.match(await page.innerText('#checkoutResult'),/¥0\.00/);
+  assert.equal(await page.isVisible('#receiptId'),name.startsWith('app-'));
+  await capture(page,name+'-result');
   await page.click('#finishChoice');await sheet.waitFor({state:'hidden'});
   await page.click('[data-plan=premium]');await page.click('#viewCheckout');
   assert.equal(await sheet.locator('#choiceAmount strong').textContent(),'49.00');
@@ -58,7 +62,7 @@ async function flow(page,name){
     page.on('request',req=>{
       const url=req.url();
       if(/^https?:/.test(url)&&!url.startsWith(base+'/'))remote.push(url);
-      if(/\/api\/(?:orders|payments|ai\/operations|segment\/start)/.test(url))calls.push([req.method(),url]);
+      if(req.method()==='POST'&&/\/api\/(?:orders|payments|ai\/operations|segment\/start)/.test(url))calls.push([req.method(),url]);
     });
     await page.route('**/*',route=>{
       const url=route.request().url();
@@ -84,6 +88,42 @@ async function flow(page,name){
     for(const [width,height] of [[360,640],[390,844],[430,932]]){
       await page.setViewportSize({width,height});await flow(page,'app-'+width);
     }
+    const attempts=[];
+    await page.route('**/api/checkout-records',async route=>{
+      attempts.push(route.request().postDataJSON().requestId);
+      const r=await route.fetch();
+      if(attempts.length===1)return route.abort('failed');
+      return route.fulfill({response:r});
+    });
+    async function start(){
+      await page.click('[data-plan=basic]');await page.click('#viewCheckout');await page.click('#reviewChoice');
+      await page.evaluate(()=>{document.querySelector('#submitChoice').click();document.querySelector('#submitChoice').click();});
+    }
+    await start();await page.waitForSelector('#choiceError:not(:empty)');
+    assert.equal(await page.isVisible('#checkoutResult'),false);
+    await page.reload();await page.waitForSelector('#viewCheckout');await start();
+    await page.waitForSelector('#checkoutResult');assert.equal(attempts.length,2);assert.equal(attempts[0],attempts[1]);
+    const id=await page.innerText('#receiptId');await page.click('#finishChoice');
+    assert.equal(db.prepare('SELECT count(*) n FROM checkout_records').get().n,4);
+    await page.click('#ordersTab');await page.waitForSelector('.receipt-row');
+    assert.ok((await page.innerText('#orderRows')).includes(id));
+    await page.click('#plansTab');await page.waitForSelector('#viewCheckout');
+    await page.unroute('**/api/checkout-records');
+    let release,started;
+    const gate=new Promise(r=>release=r),inProgress=new Promise(r=>started=r);
+    await page.route('**/api/checkout-records',async route=>{
+      const r=await route.fetch();started();await gate;await route.fulfill({response:r});
+    });
+    await start();await inProgress;await page.click('#closeChoice');
+    await page.click('[data-plan=premium]');await page.click('#viewCheckout');
+    const received=page.waitForResponse(r=>r.url().endsWith('/api/checkout-records'));
+    release();await received;await page.waitForTimeout(100);
+    assert.ok(!(await page.isVisible('#checkoutResult')));assert.match(await page.innerText('#choiceName'),/300/);
+    await page.click('#closeChoice');await page.unroute('**/api/checkout-records');
+    await page.click('#viewCheckout');await page.click('#reviewChoice');
+    await page.evaluate(()=>{LocalState.epoch++;document.querySelector('#submitChoice').click();});
+    assert.equal(db.prepare('SELECT count(*) n FROM checkout_records').get().n,5);
+    await visit('membership.html');await page.waitForSelector('#viewCheckout');
     await page.click('#viewCheckout');
     await page.evaluate(()=>{document.querySelector('#confirmPay').click();document.querySelector('#buy').click();});
     assert.ok(await page.isVisible('#checkoutView'));assert.ok(!await page.isVisible('#cashier'));
@@ -103,6 +143,6 @@ async function flow(page,name){
     await visit('membership.html');await page.waitForSelector('.plan');
     assert.ok(!await page.isVisible('#viewCheckout'));assert.ok(await page.isDisabled('#buy'));
     assert.deepEqual(errors,[]);assert.deepEqual(calls,[]);assert.deepEqual(remote,[]);
-    console.log('PASS checkout standalone (file, no resources), app 360/390/430, payment choices and details, old server closed, zero wallet, zero orders or account changes');
+    console.log('PASS checkout standalone (file, no resources), app 360/390/430, completed receipts, lost response, reload/retry, late reply, old server, zero wallet or real orders');
   }finally{await browser?.close();server.close();db.close();fs.rmSync(folder,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
