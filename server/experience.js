@@ -1,18 +1,22 @@
 const {db}=require('./database'),b=require('./billing'),auth=require('./auth'),control=require('./ai-control');
 const weather=require('./weather'),{randomUUID}=require('node:crypto');
+const services=require('./ops/services');
 function sale(owner){
   const unavailable={available:false,reason:'AI 服务暂不可用，已暂停新购和续费。已付款订单仍可查询。'};
-  if(process.env.MEMBERSHIP_SALES==='off')return unavailable;
+  if(process.env.MEMBERSHIP_SALES==='off'||!services.setting('sales').enabled)return {available:false,reason:'次数包暂停销售，已付款订单仍可查询。'};
+  if(!['wechat','alipay'].some(c=>require('./payments').ready(c)))return {available:false,reason:'支付渠道暂不可用，已付款订单仍可查询。'};
+  if(!services.listPlans().length)return {available:false,reason:'暂无在售次数包。'};
+  if(services.paused('TRYON')||services.paused('RECOMMEND'))return unavailable;
   try{
     const n=control.integer;
     for(const kind of ['TRYON','RECOMMEND']){
       require('./ai-service').configured(kind);
-      if(!control.quota(owner,kind))return {available:false,reason:'今日 AI 任务已达上限，购买套餐不能解除当天限制。'};
+      if(!n('QUOTA_'+kind+'_PER_DAY',1)||owner&&!control.quota(owner,kind))return {available:false,reason:'今日 AI 任务已达上限，购买套餐不能解除当天限制。'};
     }
     const ceiling=Math.max(3*n(process.env.AI_IMAGE_PROVIDER==='openrouter'?'AI_MAX_OPENROUTER_MICRO_USD':process.env.AI_IMAGE_PROVIDER==='builtin'?'AI_MAX_ALIYUN_MICRO_USD':'AI_MAX_LOCAL_MICRO_USD'),n('AI_MAX_OPENROUTER_MICRO_USD'),n('AI_MAX_ALIYUN_MICRO_USD'),n('AI_MAX_BAIDU_MICRO_USD'));
     const cost=db.prepare('SELECT coalesce(sum(reserved),0) total,coalesce(sum(CASE WHEN owner=? THEN reserved ELSE 0 END),0) mine FROM ai_usage WHERE budget_day=?').get(owner,control.day());
     if(!n('AI_MAX_CONCURRENCY',6)||!n('AI_MAX_OPERATIONS',12)||n('AI_MAX_ATTEMPTS_PER_OPERATION',16)<3||n('AI_MAX_OPERATION_MICRO_USD',1000000)<ceiling||
-       cost.total+ceiling>n('AI_GLOBAL_DAILY_MICRO_USD')||cost.mine+ceiling>n('AI_USER_DAILY_MICRO_USD')||control.quota(owner,'INSPECT')<2)return unavailable;
+       cost.total+ceiling>n('AI_GLOBAL_DAILY_MICRO_USD')||cost.mine+ceiling>n('AI_USER_DAILY_MICRO_USD')||n('QUOTA_INSPECT_PER_DAY',30)<2||owner&&control.quota(owner,'INSPECT')<2)return unavailable;
     for(const kind of ['TRYON','RECOMMEND']){
       const recent=db.prepare("SELECT status,error,json_extract(result,'$.fallback') fallback FROM ai_operations WHERE kind=? AND updated_at>? AND status IN ('failed','done','unknown') ORDER BY updated_at DESC LIMIT 2").all(kind,Date.now()-300000);
       if(recent.length===2&&recent.every(r=>r.fallback||r.status==='unknown'||r.status==='failed'&&/不可用|超时|网络|上游|模型|供应商/.test(r.error)))return unavailable;
@@ -22,15 +26,16 @@ function sale(owner){
 }
 function requireSale(owner){const state=sale(owner);if(!state.available)throw b.fail(state.reason,503);}
 function aiStatus(owner){
-  try{
-    const ai=require('./ai-service');
-    for(const kind of ['TRYON','RECOMMEND']){
-      ai.configured(kind);
-      const status=control.budgetStatus(owner,kind);
-      if(!status.available)return status;
-    }
-    return {available:true};
-  }catch(e){return {available:false,reason:'AI 服务暂不可用'};}
+  const byKind={};
+  for(const kind of ['TRYON','RECOMMEND']){
+    try{
+      services.requireTask(kind);
+      require('./ai-service').configured(kind);
+      byKind[kind]=control.quota(owner,kind)?control.budgetStatus(owner,kind):{available:false,reason:'今日任务已达上限'};
+    }catch(e){byKind[kind]={available:false,reason:e.code==='SERVICE_PAUSED'?e.message:'AI 服务暂不可用'};}
+  }
+  const available=Object.values(byKind).some(k=>k.available);
+  return {available,byKind,...(!available?{reason:byKind.TRYON.reason}:{})};
 }
 const info=()=>({operator:(process.env.SERVICE_OPERATOR||'').trim().slice(0,100),email:/^[\w.+-]+@[\w.-]+\.\w+$/.test(process.env.SUPPORT_EMAIL||'')?process.env.SUPPORT_EMAIL:'',cities:weather.cities()});
 function message(value){
@@ -58,11 +63,20 @@ function install(app,login,route){
     db.prepare('INSERT INTO support(id,owner,body,order_id,created_at) VALUES(?,?,?,?,?)').run(id,owner,message(req.body.body),order,Date.now());
     res.status(201).json({id});
   }));
-  // Registered after billing's /api/ops authentication. Keep an explicit guard here too.
-  const admin=require('./billing-routes').admin;
-  app.get('/api/ops/support',admin,route((req,res)=>res.json({tickets:db.prepare('SELECT * FROM support WHERE reply IS NULL ORDER BY created_at LIMIT 100').all()})));
-  app.post('/api/ops/support/:id',admin,route((req,res)=>{
-    if(!db.prepare('UPDATE support SET reply=?,answered_at=? WHERE id=? AND reply IS NULL').run(message(req.body.reply),Date.now(),req.params.id).changes)throw b.fail('反馈已处理或已移除',409);
+  const {operator,log}=require('./ops/access');
+  app.get('/api/ops/support',operator,route((req,res)=>{
+    const answered=req.query.state==='answered',before=Number(req.query.before||Number.MAX_SAFE_INTEGER);
+    if(!Number.isSafeInteger(before)||before<=0)throw b.fail('页码无效');
+    const list=db.prepare('SELECT rowid cursor,* FROM support WHERE reply IS '+(answered?'NOT ':'')+'NULL AND rowid<? ORDER BY rowid DESC LIMIT 51').all(before);
+    const next=list.length>50?list[49].cursor:null;
+    const tickets=list.slice(0,50).map(t=>({...t,owner:req.staff.role==='admin'?t.owner:require('./ops/reports').redact(t.owner)}));
+    res.json({tickets,next});
+  }));
+  app.post('/api/ops/support/:id',operator,route((req,res)=>{
+    require('./database').transaction(()=>{
+    if(!db.prepare('UPDATE support SET reply=?,answered_at=? WHERE id=? AND reply IS NULL').run(message(req.body?.reply),Date.now(),req.params.id).changes)throw b.fail('反馈已处理或已移除',409);
+    log(req.staff,'reply',req.params.id,'已答复');
+    });
     res.json({ok:true});
   }));
 }

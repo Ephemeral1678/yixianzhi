@@ -26,7 +26,7 @@ function start(owner,image,requestId,unused,retry=false){
  if(old){if(typeof old==='string')return {jobId:old};if(old.digest!==digest)throw fail('同一请求编号不能更换图片',409);return {jobId:old.id};}
  const ref=image.startsWith('media:')?image:'media:'+media.hash(require('./state').decodeImage(image).b);
  const cached=control.find(owner,'SPLIT',{image:ref});if(cached&&['done','queued','running'].includes(cached.status))return {jobId:cached.id,operationId:cached.id,status:cached.status};
- require('./ai-service').configured('SPLIT');control.requireConsent(owner);if(!image.startsWith('media:'))media.upload(owner,image);media.validateRefs(owner,ref);
+ require('./ops/services').requireTask('SPLIT');require('./ai-service').configured('SPLIT');control.requireConsent(owner);if(!image.startsWith('media:'))media.upload(owner,image);media.validateRefs(owner,ref);
  const op=control.start(owner,'SPLIT',{image:ref},id=>processJob(owner,id),{retry,renewExpired:retry});
  let meta=store.get(key(op.operationId));if(!meta)meta={owner,status:'detecting',ts:Date.now(),targets:[]};
  if(retry){for(const t of meta.targets){if(t.flat)try{media.validateRefs(owner,t.flat);}catch{delete t.flat;}if(t.state!=='done'){t.state='pending';delete t.error;}}meta.status=meta.targets.length?'running':'detecting';delete meta.error;}

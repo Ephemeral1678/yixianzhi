@@ -53,6 +53,7 @@ function start(owner,kind,input,fn,{retry=false,renewExpired=false}={}){
  const row=transaction(()=>{
   const old=find(owner,kind,clean);
   if(old&&['done','queued','running'].includes(old.status))return old;
+  require('./ops/services').requireTask(kind);
   requireConsent(owner);
   if(old&&(!retry||Date.now()-old.updated_at<10000))throw fail('上次任务未完成，重试可能再次消耗额度',409,'AI_RETRY_REQUIRED');
   const expired=old&&!db.prepare('SELECT 1 FROM operation_inputs WHERE id=? AND expires_at>?').get(old.id,Date.now());

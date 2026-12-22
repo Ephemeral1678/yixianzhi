@@ -13,12 +13,17 @@ app.use((req,res,next)=>{const origin=req.headers.origin;
  res.setHeader('X-Content-Type-Options','nosniff');if(req.path.startsWith('/api/'))res.setHeader('Cache-Control','no-store');next();});
 const billingRoutes=require('./billing-routes');
 app.use(billingRoutes.router);
+// Authenticate before accepting a bill. Operator requests never need the photo upload limit.
+app.use('/api/ops',require('./ops/access').identify);
+app.use('/api/ops/reconcile',require('./ops/access').admin,express.json({limit:'2mb'}));
+app.use('/api/ops',express.json({limit:'16kb'}));
+app.use('/api/checkout-records',express.json({limit:'4kb'}));
 app.use(express.json({limit:'30mb'}));
 const route=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res)).catch(next);
 const token=req=>(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
 function requireLogin(req,res,next){const email=auth.verifyToken(token(req));if(!email)return res.status(401).json({error:'请重新登录'});req.userEmail=email;next();}
-app.get('/api/health',(req,res)=>res.json({ok:true,service:'yixianzhi',syncVersion:2,dataVersion:4,aiReady:require('./ai/local-gateway').capabilities().TRYON.available}));
-app.get('/api/ai/capabilities',(req,res)=>{const capabilities=require('./ai/local-gateway').capabilities();for(const kind of ['RECOMMEND','VALIDATE']){try{ai.configured(kind);capabilities[kind]={available:true,connectionVerified:false};}catch(e){capabilities[kind]={available:false,reason:e.message,connectionVerified:false};}}res.json({protocol:1,capabilities});});
+app.get('/api/health',(req,res)=>res.json({ok:true,service:'yixianzhi',syncVersion:2,dataVersion:4,aiReady:require('./ops/services').capabilities().TRYON.available}));
+app.get('/api/ai/capabilities',(req,res)=>res.json({protocol:1,capabilities:require('./ops/services').capabilities()}));
 app.use(auth.router);
 billingRoutes.install(app,requireLogin);
 require('./experience').install(app,requireLogin,route);
@@ -51,7 +56,7 @@ app.get('/api/segment/jobs',requireLogin,route((req,res)=>res.json({jobs:jobs.li
 // Old direct endpoints have no supplier path: old clients must upgrade, never bypass consent/budgets.
 for(const [url,kind]of [['segment','SPLIT'],['detect','SPLIT'],['segment-one','SPLIT'],['validate-photo','VALIDATE'],['recommend','RECOMMEND'],['tryon','TRYON']])app.post('/api/'+url,requireLogin,route(()=>{ai.configured(kind);throw control.fail('请更新 App 后使用任务接口',426);}));
 app.post('/api/track',route((req,res)=>{const email=auth.verifyToken(token(req));if(!email||!control.consent(email,'analytics'))return res.json({ok:true});const b=req.body||{};if(typeof b.event==='string'&&b.event.length<=64)db.prepare('INSERT INTO events(ts,event,email,props) VALUES(?,?,?,?)').run(new Date().toISOString(),b.event,email,JSON.stringify({session_id:b.session_id,page:b.page,props:b.props}).slice(0,6000));res.json({ok:true});}));
-app.get('/api/admin/stats',billingRoutes.admin,route((req,res)=>{if(!process.env.ADMIN_TOKEN||token(req)!==process.env.ADMIN_TOKEN)return res.sendStatus(403);const days=Math.min(30,Math.max(1,Number(req.query.days)||7));const rows=db.prepare('SELECT * FROM events WHERE ts>=? ORDER BY ts DESC LIMIT 50000').all(new Date(Date.now()-days*86400000).toISOString()).map(r=>{try{return {...r,...JSON.parse(r.props)}}catch{return r}});res.json(require('./stats')(rows,days));}));
+app.get('/api/admin/stats',require('./ops/access').identify,require('./ops/access').admin,route((req,res)=>{const days=Math.min(30,Math.max(1,Number(req.query.days)||7));const rows=db.prepare('SELECT * FROM events WHERE ts>=? ORDER BY ts DESC LIMIT 50000').all(new Date(Date.now()-days*86400000).toISOString()).map(r=>{try{return {...r,...JSON.parse(r.props)}}catch{return r}});res.json(require('./stats')(rows,days));}));
 app.use(express.static(publicDir,{dotfiles:'deny',index:'login.html'}));app.use((req,res)=>res.status(404).json({error:'路径不存在'}));
 app.use((e,req,res,next)=>{const status=e.status||500;if(status>=500)console.warn(e.message);res.status(status).json({error:status===500?'服务暂不可用':e.message,...(e.version!==undefined?{version:e.version}:{}),...(e.code?{code:e.code}:{})});});
 if(require.main===module){setInterval(()=>billingRoutes.sweep().catch(()=>console.warn('payment_sweep_error')),60000).unref();const cleanup=()=>{for(const a of db.prepare('SELECT email FROM accounts WHERE active=0').all())try{auth.remove(a.email);}catch(e){console.warn('账号清理待重试');}};cleanup();setInterval(cleanup,60000).unref();}

@@ -2,9 +2,9 @@ const Membership = (() => {
   const limit='次数已用完';
   const date=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
   const amount=fen=>'¥'+(fen/100).toFixed(2).replace(/\.00$/,'');
-  async function api(path,body){
+  async function api(path,body,signal){
     const epoch=LocalState.epoch,key=LocalState.key;
-    const r=await AppAPI.request(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+    const r=await AppAPI.request(path,body?{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
     const data=await r.json();
     if(epoch!==LocalState.epoch||key!==LocalState.key||LocalState.locked)throw Error('账号已切换');
     if(!r.ok)throw Error(data.error||'暂时无法查询，请稍后重试');
@@ -29,9 +29,10 @@ const Membership = (() => {
     }
     if(seq===sequence)tags.forEach(t=>{t.textContent=notice;});
   }
-  async function preflight(){
+  async function preflight(kind){
     const {account,sale,ai}=await api('/api/membership');
     if(!account.remaining){refresh();throw Error(exhausted(account,sale));}
+    if(ai?.byKind?.[kind]?.available===false)throw Error(ai.byKind[kind].reason||'服务暂不可用');
     if(ai&&ai.available===false){refresh();throw Error(ai.reason||'AI 服务暂不可用');}
   }
   // The wallet may return after Android has recreated the activity.

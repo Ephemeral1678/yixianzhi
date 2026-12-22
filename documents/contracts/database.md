@@ -1,6 +1,6 @@
 # 数据库与数据字典
 
-更新：2026-12-13。SQLite user_version=6；同步 syncVersion=2；业务 dataVersion=4。三个版本独立。来源：[database.js](../../server/database.js)。
+更新：2026-12-22。SQLite user_version=8；同步 syncVersion=2；业务 dataVersion=4。三个版本独立。来源：[database.js](../../server/database.js)。
 
 ## 存储布局
 
@@ -101,3 +101,18 @@ processing={source,operationId,version} 关联原图、任务与处理版本，�
 support 表以 id 为主键，owner 和 created_at 有联合索引。order_id 关联本人订单，可为空。body、reply、created_at、answered_at 保存反馈和一次回复。两张表均随账号注销清理，不经客户端同步或导入备份。
 
 搭配仍在 entities 的 customOutfits 中。可选 layout 数组最多 7 项，每项的 id 必须是搭配内唯一的单品引用。x、y 为相对画布中心坐标（0～1），w 为边长比例（0.12～0.85），z 为叠放顺序整数（0～100）。旧记录缺少布局时自动排版。服务端和备份导入均验证。业务数据版本 4 对应七类单品，历史版本 2、3 的资料仍可迁移。旧客户端同步返回 426，应先备份，再升级服务及客户端。
+
+## SQLite 7 运营管理
+
+[ops/schema.sql](../../server/ops/schema.sql) 在单次迁移事务中新增两张表和报表索引。实体协议和账号数据版本不变。管理令牌只在部署环境配置，不写入业务数据库。
+
+| 表 | 字段与约束 |
+|---|---|
+| ops_settings | key 主键，允许 sales、plan.加档位 ID、ai.加任务类型。enabled 为 0 或 1，version 为递增正整数，updated_at 为毫秒时间戳。无记录时默认开关开启、版本 0，仍需满足部署条件 |
+| ops_audit | id 为递增行标识。actor、role、action、subject、before_value、after_value、reason、created_at 记录操作和对象。变更服务与写入审计同事务提交。客服消息和凭证不复制到日志 |
+
+报表从 orders 的支付时间与订单快照聚合，不双写营收表。AI 用量读取 ai_usage、ai_operations、credit_usage。新增索引覆盖已支付订单的 paid_at、订单创建时间、任务创建和最近更新时间、未回复反馈。不向 Android 账号同步运营表。
+
+## SQLite 8 体验支付
+
+[checkout-records.sql](../../server/checkout-records.sql) 添加 checkout_records。seq 为分页游标，id 为独立 XP- 记录号。owner、generation、request_id 联合唯一，channel 为所选方式，plan 保存档位快照，price_fen 保存所选标价，created_at 为完成时间。实付恒为零，无渠道凭据，也无任何真实订单、权益或结算关系。账号注销时由 users 外键级联删除，汇总随之更新。服务端数据库备份包含此表，客户端衣橱导入导出不包含。

@@ -98,7 +98,7 @@ const AI = {
     const entryGuard=this.guard();
     try {
       await this.requireCapability('TRYON');entryGuard();
-      if(typeof Membership!=='undefined'){await Membership.preflight();entryGuard();}
+      if(typeof Membership!=='undefined'){await Membership.preflight('TRYON');entryGuard();}
       if(!confirm('照片检查不扣次数，生成试穿图成功扣 1 次，复用已有结果不扣次数。继续？'))throw Object.assign(Error('已取消'),{handled:true});
       return await this.operation("TRYON", {modelImage,items,...meta,workflow:"checked-v1"}).finally(()=>{if(typeof Membership!=="undefined")Membership.refresh();});
     } catch (e) {
@@ -110,7 +110,7 @@ const AI = {
   /* ---------- ③ 搭配推荐 ---------- */
   async recommend(wardrobe, around = null, context = {}) {
     if(!wardrobe.length)throw Error('请先添加衣物');
-    const guard=this.guard();if(typeof Membership!=='undefined')await Membership.preflight();guard();if(!confirm('AI 将根据衣物标签和选搭条件推荐一套，成功扣 1 次。继续？'))throw Object.assign(Error('已取消'),{handled:true});
+    const guard=this.guard();if(typeof Membership!=='undefined')await Membership.preflight('RECOMMEND');guard();if(!confirm('AI 将根据衣物标签和选搭条件推荐一套，成功扣 1 次。继续？'))throw Object.assign(Error('已取消'),{handled:true});
     // Send a bounded shortlist, never wardrobe photos, to the text model.
     if(wardrobe.length>42){
       const ranked=WardrobeModel.choices(wardrobe,around,context).flatMap(v=>v.items);

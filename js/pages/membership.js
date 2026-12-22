@@ -4,9 +4,16 @@
   const key=LocalState.key,epoch=LocalState.epoch;
   const current=()=>key===LocalState.key&&epoch===LocalState.epoch&&!LocalState.locked;
   const pendingKey='yxz-pay:'+key;
-  const dialog=el('cashier'),radios=[...dialog.querySelectorAll('input')];
+  const dialog=el('cashier'),radios=CheckoutUI.methods('liveMethods','channel');
   const native=AppAPI.native && window.Capacitor.registerPlugin('Payment');
   let sale={},channels={},account,selected,order,busy=false,requestId,attemptChannel,checking=false,seq=0;
+  let canView=false;
+  const allowed=()=>canView&&current()&&!busy&&!checking&&!dialog.open&&!el('plans').hidden&&!localStorage.getItem(pendingKey);
+  const recordKey='yxz-checkout:'+key;
+  const generation=LocalState.record.generation||0;
+  const confirmChoice=checkoutSubmitter(api,recordKey,generation);
+  const preview=CheckoutUI.preview(allowed,confirmChoice);
+  el('viewCheckout').onclick=()=>preview.open(selected);
   const message=text=>{el('notice').textContent=text;};
   const showError=e=>{if(current()){message(e.message);toast(e.message);}};
   function text(parent,tag,value){
@@ -19,33 +26,27 @@
     if(a.type==='credits')text(card,'p','购买次数长期有效，可继续购买叠加');
     else if(a.type==='trial')text(card,'p','每天 3 次，试用至 '+date(a.endsAt));
     else text(card,'p','试用已结束，购买次数后即可继续生成和推荐。');
-    if(!a.remaining)text(card,'p',Membership.exhausted(a,sale));
-    else if(ai&&ai.available===false)text(card,'p',ai.reason||'AI 服务暂不可用');
+    if(!a.remaining&&!canView)text(card,'p',Membership.exhausted(a,sale));
+    else if(a.remaining&&ai&&ai.available===false)text(card,'p',ai.reason||'AI 服务暂不可用');
   }
   const timing=()=>'支付确认后立即到账，次数长期有效，不自动扣款。';
   function showPlans(plans){
-    const options=el('options');options.replaceChildren();
-    selected=plans.find(p=>p.id===(selected?.id||account?.plan?.id))||plans[0];
+    const pending=!!localStorage.getItem(pendingKey);
+    CheckoutUI.plans(plans,selected||account?.plan,plan=>{selected=plan;});
     document.querySelector('.paybar').hidden=!selected;
-    el('timing').textContent=sale.available?timing():sale.reason;
-    el('buy').disabled=!sale.available||!!localStorage.getItem(pendingKey);
-    if(localStorage.getItem(pendingKey))el('timing').textContent='有一笔支付待确认，请先在我的订单中查询。';
-    for(const p of plans){
-      const btn=text(options,'button','');btn.className='plan';btn.dataset.plan=p.id;
-      btn.setAttribute('aria-pressed',String(selected===p));
-      const left=text(btn,'span','');text(left,'b',p.name);text(left,'small',p.credits+' 次');
-      const right=text(btn,'span','');text(right,'strong',amount(p.priceFen));
-      btn.onclick=()=>{selected=p;showPlans(plans);};
-    }
-    el('buy').textContent=!sale.available?'暂停购买':'立即支付';
-    el('total').textContent=selected?amount(selected.priceFen):'';
+    el('buy').hidden=canView;
+    el('buy').disabled=canView||!sale.available||pending;
+    el('buy').textContent=sale.available?'立即支付':'暂停购买';
+    el('viewCheckout').hidden=!canView;
+    el('timing').textContent=pending?'有一笔支付待确认，请先在我的订单中查询。':canView?'本次不扣款，不增加次数。':sale.available?timing():sale.reason;
   }
   function openSheet(o){
-    if(!current()||!sale.available)return;const pending=localStorage.getItem(pendingKey);if(pending&&pending!==o?.id){toast('请先在我的订单查询待确认款项');return;}if(busy||checking){toast('正在核对上一笔支付，请稍候');return;}
+    if(canView||!current()||!sale.available)return;const pending=localStorage.getItem(pendingKey);if(pending&&pending!==o?.id){toast('请先在我的订单查询待确认款项');return;}if(busy||checking){toast('正在核对上一笔支付，请稍候');return;}
     order=o;
     requestId=crypto.randomUUID();attemptChannel=null;
     const plan=o?.plan||selected;
-    el('summary').textContent=plan.name+' · '+amount(plan.priceFen)+' · '+plan.credits+' 次';
+    CheckoutUI.showAmount(el('cashAmount'),plan);
+    el('summary').textContent=plan.name+' · '+plan.credits+' 次';
     el('cashTiming').textContent=timing();
     for(const radio of radios){
       radio.checked=false;
@@ -57,9 +58,22 @@
     el('paymentHint').textContent=!native?'请在衣先知 Android 应用内支付。':!first?'支付服务暂不可用，请稍后再试。':'';
     dialog.showModal();
   }
-  function showOrders(orders){
+  function showOrders(orders,records=[]){
     const root=el('orderRows');root.replaceChildren();
-    if(!orders.length)text(root,'p','还没有订单');
+    if(!orders.length&&!records.length)text(root,'p','还没有订单');
+    if(records.length){
+      text(root,'h3','体验支付记录');
+      for(const r of records){
+        const card=text(root,'div','');card.className='receipt-row';
+        const head=text(card,'div','');head.className='order-top';
+        text(head,'b',r.plan.name+' · '+r.plan.credits+' 次');
+        text(head,'b','实付 ¥0.00');
+        text(card,'p',(r.channel==='wechat'?'微信支付':'支付宝')+' · 标价 '+amount(r.priceFen)+' · '+date(r.createdAt));
+        text(card,'p','记录号 '+r.id).className='receipt-ref';
+      }
+      text(root,'p','以上记录未扣款，不增加可用次数。');
+      if(orders.length)text(root,'h3','购买订单');
+    }
     for(const o of orders){
       const row=text(root,'div','');row.className='order';
       const head=text(row,'div','');head.className='order-top';
@@ -67,7 +81,7 @@
       text(head,'span',({pending:localStorage.getItem(pendingKey)===o.id?'支付待确认':'待支付',paid:'已支付',closed:'已关闭'})[o.status]);
       const help=text(row,'a','联系订单客服');help.href='help.html?order='+encodeURIComponent(o.id);text(row,'p','订单号 '+o.id);text(row,'p','下单时间 '+date(o.createdAt));
       if(o.status==='pending'){
-        const pay=text(row,'button','继续支付');pay.disabled=!sale.available||busy;if(localStorage.getItem(pendingKey)===o.id)pay.textContent='我未付款，继续支付';pay.className='btn btn-primary';pay.onclick=()=>{if(localStorage.getItem(pendingKey)===o.id&&!confirm('请先核对支付记录。已付款请勿再付，确认未付款再继续。'))return;openSheet(o);};
+        const pay=text(row,'button','继续支付');pay.disabled=o.listed===false||!sale.available||busy;pay.dataset.unlisted=String(o.listed===false);if(o.listed===false)pay.textContent='次数包已下架';else if(localStorage.getItem(pendingKey)===o.id)pay.textContent='我未付款，继续支付';pay.className='btn btn-primary';pay.onclick=()=>{if(localStorage.getItem(pendingKey)===o.id&&!confirm('请先核对支付记录。已付款请勿再付，确认未付款再继续。'))return;openSheet(o);};
         const check=text(row,'button','查询状态');check.className='btn btn-ghost';check.onclick=()=>verify(o.id,false);
       }
     }
@@ -81,9 +95,16 @@
   }
   async function load(){
     const run=++seq;
+    canView=false;preview.close();
+    if(dialog.open)dialog.close();
+    el('viewCheckout').hidden=true;el('buy').disabled=true;
+    document.querySelector('.paybar').hidden=true;
     const view=['#orders','#rules','#usage'].includes(location.hash)?location.hash.slice(1):'plans';
     for(const id of ['plans','orders','rules','usage'])el(id).hidden=id!==view;
     for(const id of ['plans','orders','usage'])el(id+'Tab').toggleAttribute('aria-current',id===view);
+    if(view==='plans'){
+      el('options').replaceChildren();el('timing').textContent='';
+    }
     const offline=!Store.get().account?.token;
     el('rates').textContent='基础版 15 元 50 次，标准版 29 元 120 次，高级版 49 元 300 次。次数购买后长期有效，可叠加。';
     if(offline){el('accountCard').textContent='请先登录';return;}
@@ -91,8 +112,10 @@
       const data=await api(view==='orders'?'/api/orders':'/api/membership');
       if(!current()||seq!==run)return;
       sale=data.sale||{reason:'请升级服务后购买'};channels=data.channels;
+      canView=view==='plans'&&data.canRecordCheckout===true&&data.checkoutMode==='preview'&&sale.available===false&&
+        channels?.wechat===false&&channels?.alipay===false&&!!data.plans?.length&&!localStorage.getItem(pendingKey);
       if(sale.available&&(!native||!Object.values(channels).some(Boolean)))sale={available:false,reason:!native?'请在 Android 应用内购买。':'支付渠道暂不可用。'};showAccount(data.account,data.ai);
-      if(view==='usage')await usage(run);else if(view==='orders')showOrders(data.orders);
+      if(view==='usage')await usage(run);else if(view==='orders')showOrders(data.orders,data.checkoutRecords);
       else{
         el('rates').textContent=data.plans.map(p=>p.name+' '+amount(p.priceFen)+'，'+p.credits+' 次').join('。');
         showPlans(data.plans);
@@ -125,7 +148,7 @@
   }
   el('confirmPay').onclick=async()=>{
     const channel=radios.find(r=>r.checked&&!r.disabled)?.value;
-    if(!current()||busy||!channel||!native)return;
+    if(canView||!sale.available||!dialog.open||!current()||busy||!channel||!native)return;
     busy=true;el('confirmPay').disabled=true;
     try{
       if(attemptChannel&&attemptChannel!==channel)requestId=crypto.randomUUID();
@@ -145,7 +168,7 @@
       if(!current())return;
       if(order){dialog.close();if(localStorage.getItem(pendingKey)!==order.id)message(e.message);else message('请在订单中确认支付状态，避免重复付款。'+e.message);await load();}
       else el('paymentHint').textContent=e.message;
-    }finally{busy=false;el('confirmPay').disabled=false;document.querySelectorAll('.order button').forEach(btn=>btn.disabled=!sale.available&&btn.classList.contains('btn-primary'));}
+    }finally{busy=false;el('confirmPay').disabled=false;document.querySelectorAll('.order button').forEach(btn=>btn.disabled=btn.dataset.unlisted==='true'||!sale.available&&btn.classList.contains('btn-primary'));}
   };
   el('buy').onclick=()=>openSheet(null);
   el('dismiss').onclick=()=>dialog.close();
@@ -158,6 +181,8 @@
   };
   if(AppAPI.native)window.Capacitor.registerPlugin('App').addListener('resume',onReturn);
   addEventListener('visibilitychange',onReturn);
+  addEventListener('storage',e=>{if(e.key===pendingKey&&current()&&!busy&&!checking)load();});
+  addEventListener('data-synced',()=>{if(!current())preview.close();});
   document.querySelectorAll('.member a[href^="#"]').forEach(link=>link.onclick=e=>{
     e.preventDefault();history.replaceState(null,'',link.getAttribute('href'));message('');load();window.scrollTo(0,0);
   });
