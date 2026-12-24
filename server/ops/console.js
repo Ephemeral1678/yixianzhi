@@ -24,7 +24,7 @@ const tr=(...cells)=>'<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
 const target=$('#view'),modal=$('#modal');
 let token='',staff=null,page='',revision=0,dialogAction=null,timeout;
 let span=7,dates={},report=null,trend='revenueFen',history=[],cursor=null,filters={},answered=false;
-let latest=null,lastInput=Date.now();
+let latest=null,live=null,lastInput=Date.now();
 const lockAfter=20*60*1000;
 function idleLock(){
   if(staff&&Date.now()-lastInput>=lockAfter)signOut('已闲置 20 分钟，请重新登录');
@@ -46,7 +46,7 @@ function menu(open){
   if(open)$('#nav .active').focus();
 }
 function signOut(note=''){
-  token='';staff=null;revision++;report=latest=null;cursor=null;history=[];filters={};span=7;dates={};trend='revenueFen';answered=false;page='';
+  token='';staff=null;revision++;report=latest=latest=null;cursor=null;history=[];filters={};span=7;dates={};trend='revenueFen';answered=false;page='';
   menu(false);modal.close();dialogAction=null;
   for(const id of ['secret','who','avatar','role','updated','supportBadge','error','view','modalBody','modalHeading','modalError','toast']){
     $('#'+id).replaceChildren();
@@ -130,7 +130,7 @@ function labelRecords(){
 }
 async function load(){
   if(!staff)return;
-  const current=++revision;latest=null;report=null;
+  const current=++revision;latest=live=null;report=null;
   $('#error').hidden=true;$('#updated').textContent='更新中';$('#export').disabled=true;
   target.setAttribute('aria-busy','true');target.innerHTML='<div class="loading">正在读取数据…</div>';
   const query=cursor?'before='+cursor:'';
@@ -139,6 +139,7 @@ async function load(){
     if(page==='home'||page==='ai'){
       const range=!span?dates:span===7?{}:{from:addDays(today(),1-span),to:today()};
       result=await api('overview?'+new URLSearchParams(range));
+      live=await api('orders/search',{limit:8});
       if(current!==revision)return;
       report=result;
       document.querySelectorAll('[data-days]').forEach(el=>el.classList.toggle('active',Number(el.dataset.days)===span));
@@ -232,7 +233,7 @@ function todo(label,n,name,mark,status=''){
 }
 function overview(r){
   const p=r.pending;
-  return '<div class="metrics">'+metric(r,'revenueFen','实收金额（元）','cash',cash)+metric(r,'paid','支付订单','orders',num)+metric(r,'buyers','付费人数','people',num)+metric(r,'avgFen','平均每单（元）','ticket',cash)+'</div>'+
+  return '<div class="metrics">'+metric(r,'revenueFen','实收金额（元）','cash',cash)+metric(r,'paid','支付订单','orders',num)+metric(r,'buyers','付费人数','people',num)+metric(r,'avgFen','平均每单（元）','ticket',cash)+'</div>'+livePayments()+
     checkoutSummary(r)+'<div class="split"><article class="card"><div class="row"><h2>支付趋势</h2><div class="switch"><button data-trend="revenueFen" class="'+(trend==='revenueFen'?'active':'')+'">实收金额</button><button data-trend="paid" class="'+(trend==='paid'?'active':'')+'">订单数</button></div></div>'+
     '<small>'+r.from+' 至 '+r.to+' · 北京时间</small><div id="plot">'+chart(r)+'</div><output id="readout" hidden></output></article>'+
     '<article class="card"><h2>次数包销量</h2>'+mix(r)+'</article></div>'+
@@ -296,6 +297,20 @@ function records(d){
     (rows.length?table(['记录号','完成时间','账号','次数包','付款方式','选购金额','实付','状态'],rows,'id="recordRows"'):empty('没有匹配的体验支付记录'))+
     navPager(d.next)+'</article>';
 }
+function livePayments(){
+  if(!live)return '';
+  const list=live.orders||[];
+  const rows=list.map(o=>tr(
+    '<span class="mono">'+esc(o.id)+'</span><small>'+time(o.createdAt)+'</small>',esc(o.owner),
+    esc(o.plan?.name||'')+'<small>'+num(o.plan?.credits||0)+' 次</small>',cash(o.priceFen),fmt(channels,o.channel),
+    pill(fmt(statuses,o.status),o.status==='paid'?'ok':o.status==='pending'?'warn':'')+'<small>'+time(o.paidAt)+'</small>',
+    '<button class="link" data-detail="'+esc(o.id)+'">详情</button>'));
+  return '<article class="card live-pay"><div class="row"><h2>最近支付订单</h2>'+
+    (write()?'<button class="link" data-go="orders">查看全部订单 '+icon('arrow')+'</button>':'')+'</div>'+
+    '<small>含已支付、待支付和已关闭订单。支付成功后自动发放次数，未确认的订单可在订单详情向渠道核验。</small>'+
+    (rows.length?table(['订单号 / 下单时间','账号','次数包','金额','渠道','状态 / 支付时间','操作'],rows,'id="liveOrders"'):empty('还没有支付订单'))+
+    '</article>';
+}
 function checkoutSummary(r){
   if(!r.checkout?.count)return '';
   return '<article class="card checkout-summary"><div class="row"><h2>体验支付</h2>'+
@@ -323,7 +338,7 @@ function orders(d){
   return orderFilter()+diff+'<article class="card"><div class="row"><h2>订单列表</h2><button class="link" data-go="records">体验支付记录 ›</button></div>'+data+(!d.orders.length?empty('没有匹配的订单'):'')+navPager(d.next)+'</article>';
 }
 function orderDetail(id){
-  const o=latest.orders.find(x=>x.id===id);
+  const o=latest?.orders?.find(x=>x.id===id)||live?.orders?.find(x=>x.id===id);
   const pairs=[['订单号',esc(id)],['账号',esc(o.owner)],['商品',esc(o.plan.name)+' · '+num(o.plan.credits)+' 次'],['支付渠道',fmt(channels,o.channel)],['订单金额',cash(o.priceFen)],['订单状态',fmt(statuses,o.status)],['下单时间',time(o.createdAt)],['支付时间',time(o.paidAt)]];
   if(admin())pairs.push(['交易流水',esc(o.tradeId||'—')]);
   const options=admin()?select('action','渠道操作',{check:'向渠道核验订单',reissue:'核验并补发次数'})+'<p>仅在渠道确认已付款后发放，已到账的订单不会重复增加次数。</p>':'';

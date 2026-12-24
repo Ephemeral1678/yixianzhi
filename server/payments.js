@@ -3,7 +3,14 @@ const crypto = require('node:crypto');
 const {fail} = require('./billing');
 const env = process.env;
 const bad = () => { throw fail('支付信息无法核验',400,'PAYMENT_INVALID'); };
-const pem = name => (env[name]||'').replace(/\\n/g,'\n');
+// A PEM may be given inline in .env or by a file path (e.g. ALI_PRIVATE_KEY_FILE).
+function pem(name,file){
+  const inline=env[name]||'';
+  if(inline)return inline.replace(/\\n/g,'\n');
+  if(!file)return '';
+  try{return require('node:fs').readFileSync(file,'utf8');}catch{return '';}
+}
+const pemKey=(prefix,which)=>pem(prefix+'_'+which+'_KEY',env[prefix+'_'+which+'_KEY_FILE']);
 const sign = (data,key) => crypto.sign('RSA-SHA256',Buffer.from(data),key).toString('base64');
 function verify(data,signature,key){
   if(typeof signature!=='string'||!crypto.verify('RSA-SHA256',Buffer.from(data),key,Buffer.from(signature,'base64')))bad();
@@ -14,8 +21,8 @@ function ready(channel){
     const wx=channel==='wechat',prefix=wx?'WX':'ALI';
     if(!env[prefix+'_APP_ID']||!env[wx?'WX_MCH_ID':'ALI_SELLER_ID'])return false;
     if(wx&&(!env.WX_SERIAL||!env.WX_PUBLIC_KEY_ID||Buffer.byteLength(env.WX_API_V3_KEY||'')!==32))return false;
-    return crypto.createPrivateKey(pem(prefix+'_PRIVATE_KEY')).asymmetricKeyType==='rsa'&&
-      crypto.createPublicKey(pem(prefix+'_PUBLIC_KEY')).asymmetricKeyType==='rsa';
+    return crypto.createPrivateKey(pemKey(prefix,'PRIVATE')).asymmetricKeyType==='rsa'&&
+      crypto.createPublicKey(pemKey(prefix,'PUBLIC')).asymmetricKeyType==='rsa';
   }catch{return false;}
 }
 function requireReady(channel){
@@ -26,7 +33,7 @@ const seconds=()=>String(Math.floor(Date.now()/1000));
 function wxVerify(headers,raw){
   const ts=headers['wechatpay-timestamp'],n=headers['wechatpay-nonce'];
   if(!/^\d+$/.test(ts)||Math.abs(+ts-Date.now()/1000)>300||!n||headers['wechatpay-serial']!==env.WX_PUBLIC_KEY_ID)bad();
-  verify([ts,n,raw,''].join('\n'),headers['wechatpay-signature'],pem('WX_PUBLIC_KEY'));
+  verify([ts,n,raw,''].join('\n'),headers['wechatpay-signature'],pemKey('WX','PUBLIC'));
 }
 async function request(url,options){
   let r;
@@ -37,7 +44,7 @@ async function request(url,options){
 }
 async function wxRequest(path,body){
   const method=body?'POST':'GET',raw=body?JSON.stringify(body):'',ts=seconds(),n=nonce();
-  const signature=sign([method,path,ts,n,raw,''].join('\n'),pem('WX_PRIVATE_KEY'));
+  const signature=sign([method,path,ts,n,raw,''].join('\n'),pemKey('WX','PRIVATE'));
   const auth='WECHATPAY2-SHA256-RSA2048 mchid="'+env.WX_MCH_ID+'",nonce_str="'+n+'",timestamp="'+ts+'",serial_no="'+env.WX_SERIAL+'",signature="'+signature+'"';
   const r=await request('https://api.mch.weixin.qq.com'+path,{method,body:raw||undefined,headers:{
     Authorization:auth,'Content-Type':'application/json',Accept:'application/json','Wechatpay-Serial':env.WX_PUBLIC_KEY_ID
@@ -70,7 +77,7 @@ function aliParams(method,biz,notify){
   const p={app_id:env.ALI_APP_ID,method,charset:'utf-8',sign_type:'RSA2',version:'1.0',format:'JSON',
     timestamp:new Date(Date.now()+28800000).toISOString().slice(0,19).replace('T',' '),biz_content:JSON.stringify(biz)};
   if(notify)p.notify_url=notify;
-  p.sign=sign(pairs(p),pem('ALI_PRIVATE_KEY'));
+  p.sign=sign(pairs(p),pemKey('ALI','PRIVATE'));
   return Object.keys(p).sort().map(k=>k+'='+encodeURIComponent(p[k])).join('&');
 }
 function fen(amount){
@@ -89,7 +96,7 @@ function alipayNotice(raw){
   const fields=new URLSearchParams(raw),p=Object.fromEntries(fields);
   if(fields.size!==Object.keys(p).length||p.sign_type!=='RSA2'||p.app_id!==env.ALI_APP_ID||p.seller_id!==env.ALI_SELLER_ID)bad();
   delete p.sign_type;
-  verify(pairs(p),p.sign,pem('ALI_PUBLIC_KEY'));
+  verify(pairs(p),p.sign,pemKey('ALI','PUBLIC'));
   return aliProof(p);
 }
 async function checkout(o){
@@ -108,7 +115,7 @@ async function checkout(o){
   if(!prepay_id)bad();
   const timeStamp=seconds(),nonceStr=nonce();
   return {channel:o.channel,appId:env.WX_APP_ID,partnerId:env.WX_MCH_ID,prepayId:prepay_id,
-    packageValue:'Sign=WXPay',nonceStr,timeStamp,sign:sign([env.WX_APP_ID,timeStamp,nonceStr,prepay_id,''].join('\n'),pem('WX_PRIVATE_KEY'))};
+    packageValue:'Sign=WXPay',nonceStr,timeStamp,sign:sign([env.WX_APP_ID,timeStamp,nonceStr,prepay_id,''].join('\n'),pemKey('WX','PRIVATE'))};
 }
 async function query(o){
   requireReady(o.channel);
@@ -117,13 +124,13 @@ async function query(o){
     if(p.out_trade_no!==o.id)bad();
     return wxProof(p);
   }
-  const res=await request('https://openapi.alipay.com/gateway.do',{method:'POST',
+  const res=await request((env.ALI_GATEWAY||'https://openapi.alipay.com/gateway.do'),{method:'POST',
     headers:{'Content-Type':'application/x-www-form-urlencoded;charset=utf-8'},
     body:aliParams('alipay.trade.query',{out_trade_no:o.id})});
   // Verify the original JSON object bytes. Re-serialization can change escaping and numeric values.
   const raw=await res.text(),match=/^\s*\{\s*"alipay_trade_query_response"\s*:\s*(\{[\s\S]*\})\s*,\s*"sign"\s*:\s*"([^"]+)"\s*\}\s*$/.exec(raw);
   if(!match)bad();
-  verify(match[1],match[2],pem('ALI_PUBLIC_KEY'));
+  verify(match[1],match[2],pemKey('ALI','PUBLIC'));
   const p=JSON.parse(match[1]);
   if(p.code!=='10000')throw fail('支付宝暂未确认支付，请稍后再查',502);
   if(p.out_trade_no!==o.id)bad();
