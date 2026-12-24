@@ -26,6 +26,17 @@ await page.waitForFunction(()=>!document.querySelector('dialog[open]')&&Store.ge
 const outfit=await page.evaluate(async()=>{await LocalState.flush();await CloudSync.run();return Store.get().customOutfits[0];});
 assert.deepEqual(outfit.layout[0],moved);await visit('tryon.html?outfit='+outfit.id);
 assert.deepEqual(await page.evaluate(()=>board.positions()[0]),moved);await page.click('#showPerson');await shot('person');
+assert.ok((await page.locator('#modelWrap').boundingBox()).height>500);
+await page.click('#btnPickClothes');await shot('pick');
+await page.click('#clearPicker');await page.click('#mineGrid [data-i="f-daily-02-top"]');
+await page.click('#addToCloset');await page.waitForURL('**/add-clothes.html?from=picker');await ready();
+await page.locator('#fileInput').setInputFiles('assets/real/f-daily-02-bottom.png');
+await page.fill('#garmentName','新裙子');await page.selectOption('#garmentCategory','下装');
+await page.click('#saveGarment');await page.waitForURL('**/tryon.html*#pick');await ready();
+await page.locator('#mineGrid').getByText('新裙子',{exact:true}).waitFor();
+assert.equal(await page.locator('#selectedItems [data-remove="f-daily-02-top"]').count(),1);
+await page.click('#cancelPicker');await page.waitForSelector('#modelWrap:visible');
+assert.deepEqual(await page.evaluate(()=>board.positions()[0]),moved);
 await page.click('#showBoard');await page.setViewportSize({width:360,height:640});await shot('board-short');
 await visit('home.html');await shot('home-short');await page.click('#showMine');await page.locator('.ocard').first().scrollIntoViewIfNeeded();await shot('saved');
 await page.setViewportSize({width:390,height:844});await visit('add-clothes.html');
@@ -39,7 +50,7 @@ for(const [i,cat] of ['外套','配饰','包包','下装'].entries()){
  if(i===2)await page.selectOption('#garmentOwnership','wishlist');
 }
 await page.click('#saveGarment');await page.waitForURL('**/wardrobe.html');await ready();
-assert.deepEqual(await page.evaluate(()=>[wardrobeItems().length,wishlistItems().length]),[3,1]);await shot('wardrobe');
+assert.deepEqual(await page.evaluate(()=>[wardrobeItems().length,wishlistItems().length]),[4,1]);await shot('wardrobe');
 await visit('help.html');await page.fill('textarea','反馈回归测试');await page.click('#feedback button');await page.waitForSelector('.ledger-row');await shot('help');
 await visit('membership.html');await page.waitForSelector('.plan');assert.equal(await page.locator('#buy').isDisabled(),true);
 await visit('history.html#tasks');await shot('tasks-empty');

@@ -1,36 +1,133 @@
-[data-page=tryon] [hidden]{display:none!important}
-[data-page=tryon] .stage{background:#f3f3ef;--controls-height:145px}
-.stage.flat{isolation:isolate;background:#f3f3ef!important}
-.stage-top{justify-content:space-between;left:14px;right:14px;top:12px}
-.stage-top .iconbtn,.stage-side .iconbtn{color:#161616;background:#fff;border:none;box-shadow:none;width:44px;height:44px}
-.stage-top .switch-mode{display:flex;gap:2px;align-items:center;position:absolute;left:50%;transform:translateX(-50%);padding:3px;background:#fff;border-radius:30px}
-.switch-mode button{border:none;background:none;color:#444;border-radius:24px;height:44px;font-weight:600;white-space:nowrap;padding:0 14px;font-size:14px}
-.switch-mode button[aria-pressed=true]{background:#1c1d1b;color:white}
-[data-page=tryon] .stage-side{right:14px;top:75px;transform:none;z-index:5}
-.flat-space{position:absolute;top:71px;bottom:calc(39px + var(--controls-height));left:15px;right:65px;display:grid;place-items:center;container-type:size}
-#flatBoard{position:relative;width:min(100cqw,100cqh);aspect-ratio:1;isolation:auto}
+/* The fitting screen and the picker each own one full viewport. */
+[data-page=tryon] .app {
+  height:100dvh; min-height:0; padding-top:env(safe-area-inset-top); overflow:hidden;
+  --stage-bg:#f6f6f3;
+}
+#tryonStage {background:var(--stage-bg);}
+.stage {flex:1; min-height:0; display:flex; flex-direction:column;}
+.stage-top,.picker-header {
+  display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+  padding:10px 14px; flex:none;
+}
+.stage-top .iconbtn,.picker-header .iconbtn {justify-self:start;}
+.stage-top .iconbtn,#btnFav {background:white; border:none;}
+.stage-top .switch-mode {display:flex; gap:2px; padding:3px; background:#fff; border-radius:30px;}
+.switch-mode button {border:none; background:none; color:#444; border-radius:24px; height:44px; font-weight:600; padding:0 14px; font-size:14px;}
+.switch-mode [aria-pressed=true] {background:var(--ink); color:white;}
+.model-switch {justify-self:end; position:relative; width:46px; height:46px; border:2px solid white; border-radius:50%; background:white;}
+.model-crop {display:block; width:100%; height:100%; overflow:hidden; border-radius:50%;}
+.model-crop img {width:100%; height:100%; object-fit:cover; transform:scale(2); transform-origin:50% 18%;}
+.model-switch::after {
+  content:'⇄'; position:absolute; top:-3px; right:-3px; width:18px; line-height:18px;
+  border:2px solid white; border-radius:50%; font-size:12px; background:var(--ink); color:white;
+}
+.preview-frame {flex:1; min-height:0; position:relative; isolation:isolate;}
+.model-wrap,.flat-space {position:absolute; inset:0; display:grid; place-items:center;}
+.model-wrap img {width:100%; height:100%; min-height:0; object-fit:contain; display:block;}
+.model-wrap {grid-template:minmax(0,1fr) / minmax(0,1fr);}
+.preview-kind {position:absolute; left:14px; top:5px; background:#ffffffec; padding:7px 11px; font-size:12px; border-radius:12px;}
+#btnFav {position:absolute; right:14px; top:4px;}
+#btnFav[aria-pressed=true] .ui-icon {fill:var(--accent); stroke:var(--ink);}
+.flat-space {inset:52px 14px 0; container-type:size;}
+#flatBoard {position:relative; width:min(100cqw,100cqh); aspect-ratio:1; isolation:isolate;}
 #flatBoard button{position:absolute;transform:translate(-50%,-50%);display:block;touch-action:none;user-select:none;padding:0;border:none;background:none;cursor:grab}
 #flatBoard button:active{cursor:grabbing}
 #flatBoard button[aria-pressed=true]{outline:1.5px dashed #52554e;outline-offset:2px;border-radius:8px}
 #flatBoard img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;-webkit-user-drag:none}
 .empty-board{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:#60615d;font-size:13px;white-space:nowrap}
 .empty-board svg{width:50px;height:50px}.empty-board b{color:#181818;font-size:19px}
-.board-tools{position:absolute;right:14px;top:131px;background:white;display:flex;flex-direction:column;border-radius:24px;overflow:hidden}
-.board-tools button{width:44px;height:44px;border:none;background:none;font-size:22px;color:#222}
-.board-tools button:disabled{color:#bcbcbc}.board-tools #resetLayout{font-size:13px}
-[data-page=tryon] .outfit-context{display:block;color:#383936;background:none;font-size:12px;line-height:1.6;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:center;padding:1px 4px 8px}
-[data-page=tryon] .tryon-actions{gap:7px}
-[data-page=tryon] .tryon-actions .btn{min-height:44px;padding:5px 0;font-size:14px}
-[data-page=tryon] #btnSaveOutfit{color:#fff;background:#1e1f1e}
-[data-page=tryon] .tryon-actions .btn:disabled{opacity:1;color:#777;background:#e8e8e6}
-[data-page=tryon] .tryon-controls{border-radius:20px}
-.stage:not(.flat) .tryon-controls{background:#fffffff2;padding:4px 7px 7px}
-.stage:not(.flat) .tryon-controls .btn-ghost{background:#f1f1ef}
-.stage .preview-kind{font-size:12px;left:14px;top:75px}
-[data-page=tryon] .gen-loading.show{pointer-events:auto;bottom:calc(42px + var(--controls-height));z-index:8;line-height:1.6;color:#262626;justify-content:center;gap:8px;flex-wrap:wrap}
-.gen-loading a{color:#141414;text-decoration:underline;line-height:44px}
-@media(max-height:700px){[data-page=tryon] .stage{height:64dvh}.stage-top{top:6px}.flat-space{top:59px}.board-tools{top:110px}[data-page=tryon] .stage-side{top:60px}.tryon-controls a{font-size:11px!important}.empty-board svg{display:none}}
-@media(max-height:590px){.board-tools{top:61px;right:auto;left:12px;flex-direction:row}.flat-space{top:105px}}
-.stage.folded .board-tools,.stage.folded .stage-side,.stage.folded .flat-space,.stage.folded .preview-kind{display:none}
+#flatBoard button,#flatBoard img {border-radius:12px;}
+#flatBoard button:focus-visible {outline:2px solid var(--ink);}
+.board-tools {position:absolute; left:14px; top:4px; background:white; display:flex; border-radius:24px;}
+.board-tools button {width:44px; height:44px; border:none; background:none; font-size:22px; color:#222;}
+.board-tools button:disabled {color:#bcbcbc;}
+.board-tools #resetLayout {font-size:13px; padding-right:7px; width:52px;}
+#outfitContext {background:transparent; color:#52534f; font-size:12px; line-height:1.6; text-align:center; padding:8px 18px 12px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+.gen-loading {position:absolute; inset:auto 14px 10px; display:none; background:#fffffff2; padding:10px 14px; border-radius:16px; line-height:1.6; font-size:13px;}
+.gen-loading.show {display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px;}
+.gen-loading a {color:var(--ink); line-height:44px;}
+.spinner {width:20px; height:20px; border:2px solid #ddd; border-top-color:var(--ink); border-radius:50%; animation:spin .8s linear infinite;}
+@keyframes spin {to {transform:rotate(360deg);}}
+.tryon-controls {
+  flex:none; background:white; border-radius:24px 24px 0 0;
+  padding:14px 16px calc(14px + env(safe-area-inset-bottom));
+}
+#btnPickClothes {
+  width:100%; display:flex; align-items:center; gap:9px; height:56px; padding:0 16px;
+  border:0; border-radius:18px; background:var(--accent); color:var(--ink); font-size:17px; font-weight:650;
+}
+#btnPickClothes span:last-child .ui-icon {width:18px;}
+#pickCount {font-size:13px; font-weight:500;}
+#pickPreview {margin-left:auto; display:flex;}
+#pickPreview img {width:34px; height:34px; padding:3px; background:white; object-fit:contain; border-radius:10px;}
+#pickPreview img+img {margin-left:-6px; border-left:1px solid var(--line);}
+.tryon-actions {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px;}
+.tryon-actions .btn {min-height:44px; padding:4px; font-size:14px; border:none; border-radius:16px; color:var(--ink); background:var(--fill);}
+.tryon-actions #btnSaveOutfit,.tryon-actions #btnGenerate:enabled {color:#fff; background:var(--ink);}
+.tryon-actions .btn:disabled {opacity:1; color:#767676; background:#f4f4f4;}
+[data-page=tryon] button {cursor:pointer;}
+[data-page=tryon] button:disabled {cursor:default;}
 
-#flatBoard button{border-radius:12px;overflow:hidden}#flatBoard img{border-radius:12px}.tryon-controls a{text-decoration:none}.stage.flat #flatBoard button:focus-visible{outline:2px solid #191919}
+/* Full-screen clothing selection. Only the result grid needs to scroll. */
+#clothesPicker {background:white; color:var(--ink);}
+#clothesPicker :where(button:not(.btn)) {color:inherit; background:none; border:none;}
+.picker-header {padding:8px 16px 4px 8px;}
+#pickerTitle {font-size:19px; font-weight:650; outline:none;}
+#addToCloset {justify-self:end; display:flex; align-items:center; gap:2px; min-height:44px; font-size:14px;}
+#addToCloset .ui-icon {width:18px;}
+.picker-tabs {display:flex; justify-content:center; gap:36px; border-bottom:1px solid var(--line);}
+#clothesPicker .picker-tabs button {height:48px; color:var(--muted); font-size:15px; position:relative;}
+#clothesPicker .picker-tabs [aria-pressed=true] {color:var(--ink); font-weight:650;}
+.picker-tabs [aria-pressed=true]::after {content:''; position:absolute; left:50%; bottom:-1px; width:28px; height:3px; border-radius:3px; background:var(--ink); transform:translateX(-50%);}
+#clothesPicker section {flex:1; min-height:0; display:flex; flex-direction:column;}
+.picker-filters {display:grid; grid-template-columns:repeat(4,1fr); gap:3px; padding:10px 14px;}
+#sceneChipsD {grid-template-columns:repeat(3,1fr);}
+#clothesPicker .picker-filters button {height:42px; font-size:14px; border-radius:22px; color:#595959;}
+#clothesPicker .picker-filters [aria-pressed=true] {background:var(--accent); color:var(--ink); font-weight:600;}
+.picker-grid {
+  flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; display:grid; align-content:start;
+  grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px 10px; padding:4px 16px 20px;
+}
+#outfitGrid {grid-template-columns:repeat(2,minmax(0,1fr));}
+.pick-card {display:flex; min-width:0; flex-direction:column; gap:6px; align-items:stretch; text-align:left;}
+.pick-photo {position:relative; width:100%; aspect-ratio:1/1.15; border-radius:16px; padding:12px; display:grid; place-items:center; background:#f6f6f6;}
+.pick-photo>img {position:absolute; width:86%; height:80%; top:11%; left:7%; object-fit:contain;}
+.pick-card .preset-badge {top:6px; left:6px; font-size:10px; padding:3px 5px; border-radius:6px;}
+.pick-name {font-size:13px; line-height:1.5; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:0 2px;}
+.pick-mark {position:absolute; bottom:6px; right:6px; width:22px; height:22px; display:grid; place-items:center; background:#fff; border:1px solid #dadada; border-radius:50%;}
+.pick-mark .ui-icon {width:15px; stroke-width:2.5; visibility:hidden;}
+.pick-card[aria-pressed=true] .pick-photo {box-shadow:inset 0 0 0 2px var(--ink);}
+.pick-card[aria-pressed=true] .pick-mark {background:var(--ink); border-color:var(--ink); color:var(--accent);}
+.pick-card[aria-pressed=true] .ui-icon {visibility:visible;}
+.combo {display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:4px; position:absolute; inset:12px;}
+.combo img {width:100%; height:100%; min-height:0; object-fit:contain;}
+.combo img:only-child {grid-area:1/1/3/3;}
+#outfitGrid .pick-photo {aspect-ratio:1;}
+.picker-empty {grid-column:1/-1; padding:42px 10px; text-align:center; color:var(--muted); font-size:14px;}
+.picker-empty .ui-icon {display:block; margin:0 auto 10px; width:36px; height:36px;}
+.picker-footer {border-top:1px solid var(--line); padding:4px 16px calc(14px + env(safe-area-inset-bottom));}
+.picked-header {display:flex; align-items:center; justify-content:space-between; min-height:42px; font-size:14px; font-weight:550;}
+#clothesPicker #clearPicker {color:var(--muted); font-size:13px; min-height:42px; padding-left:14px;}
+#selectedItems {display:flex; gap:7px; margin-bottom:12px;}
+#selectedItems:empty {display:none;}
+#clothesPicker .picked-item {position:relative; width:min(48px, (100% - 42px) / 7); min-width:0; aspect-ratio:1; background:var(--fill); padding:4px; border-radius:10px;}
+.picked-item img {object-fit:contain; width:100%; height:100%; display:block;}
+.picked-item .ui-icon {position:absolute; top:-4px; right:-3px; width:16px; height:16px; border-radius:50%; color:#fff; padding:2px; background:#333;}
+#confirmPicker {font-size:16px;}
+@media(max-height:700px) {
+  .stage-top,.picker-header {padding-block:4px;}
+  .tryon-controls {padding:10px 14px calc(10px + env(safe-area-inset-bottom));}
+  #btnPickClothes {height:48px;}
+  .tryon-actions {margin-top:6px; gap:6px;}
+  #outfitContext {padding-block:5px;}
+  .picker-filters {padding-block:5px;}
+}
+@media(max-width:355px) {
+  .switch-mode button {padding-inline:10px; font-size:13px;}
+  #btnPickClothes {font-size:15px; gap:6px; padding-inline:12px;}
+  #pickPreview img {width:28px; height:28px;}
+  .tryon-actions .btn {font-size:13px;}
+}
+@media(max-height:490px) {
+  [data-page=tryon] .app {min-height:480px;}
+}

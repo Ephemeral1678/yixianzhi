@@ -43,6 +43,16 @@ const app=require('../server/server'),{ensureUser,db}=require('../server/databas
   await visit('home.html');
   page.evaluate(()=>{AppNav.go('tryon.html');}).catch(()=>{});
   await page.waitForURL('**/tryon.html');await ready();assert.deepEqual(await stack(),['home.html','tryon.html']);
+  // 系统返回先取消选衣，保留原来的真人试穿预览。再次返回才离开穿搭页。
+  await page.click('#showPerson');
+  const original=await page.evaluate(()=>Store.get().outfitDraft);
+  await page.click('#btnPickClothes');await page.waitForURL('**/tryon.html#pick');
+  await page.locator('#clothesPicker #mineGrid [data-i]').first().click();
+  await back();await page.waitForURL('**/tryon.html');
+  await page.locator('#modelWrap').waitFor({state:'visible'});
+  assert.ok(await page.locator('#clothesPicker').isHidden());
+  assert.deepEqual(await page.evaluate(()=>Store.get().outfitDraft),original);
+  assert.deepEqual(await stack(),['home.html','tryon.html']);
   await back();await page.waitForURL('**/home.html');await ready();assert.deepEqual(await stack(),['home.html']);
   await back();assert.equal(new URL(page.url()).pathname,'/home.html');assert.equal(await page.evaluate(()=>window.__exitCalls),0);
   assert.match(await page.locator('.toast').innerText(),/再次点击将退出应用/);

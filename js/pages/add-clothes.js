@@ -98,7 +98,11 @@ form.onsubmit=async e=>{
      if(q.changed)delete item.processing;return WardrobeModel.validate(item);
    });
    if(Store.set({customItems:[...items,...rest],pendingUpload:null})===false)throw Error('资料正在切换，请稍后重试');
-   submitted=items;await LocalState.flush();if(current())await AppNav.go('wardrobe.html');
+   submitted=items;await LocalState.flush();
+   if(current()){
+     if(new URLSearchParams(location.search).get('from')==='picker')await AppNav.back('tryon.html#pick');
+     else await AppNav.go('wardrobe.html');
+   }
  }catch(err){status.textContent=err.message||'保存失败，请重试';toast(status.textContent);}
  finally{lock(false);if(submitted)$('#removeDraft').hidden=true;}
 };

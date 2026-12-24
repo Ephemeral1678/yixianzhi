@@ -125,6 +125,7 @@ const AppNav = {
   /* 系统返回键：按应用内页面栈返回；主界面/登录/引导页停留，双击退出 */
   androidBack(){
     if(this.navigating)return;
+    if(history.state?.inPageBack){history.back();return;}
     const cur=this._current(),file=this._file(cur),stack=this._read();
     if(stack.length>1&&stack[stack.length-1]===cur){this.back();return;}
     if(!this.TOP.has(file)&&this.FALLBACK[file]){this.back(this.FALLBACK[file]);return;}

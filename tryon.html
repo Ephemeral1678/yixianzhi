@@ -3,241 +3,88 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f2f2ef">
-<title>模特试穿 · 衣先知</title>
+<meta name="theme-color" content="#f6f6f3">
+<title>穿搭 · 衣先知</title>
 <link rel="stylesheet" href="css/base.css">
-<style>
-  body { background: #f2f2ef; }
-  /* 锁定为一屏：模特舞台固定不随页面滚走，只有抽屉内的衣服网格滚动（同 onboarding 的做法） */
-  .app { background: #ecece9; height: 100dvh; min-height: 0; }
-  /* 本页顶部颜色跟随模特图（syncStageBg），关掉全站薄荷色顶部渐变，避免出现割裂色条 */
-  .app::before { display: none; }
-  /* 模特舞台 */
-  .stage {
-    position: relative;
-    height: 56dvh;
-    display: flex; align-items: flex-end; justify-content: center;
-    background: linear-gradient(180deg, #f2f2ef 0%, #e6e6e2 100%);
-    overflow: hidden;
-  }
-  .model-wrap { position: relative; height: 96%; display: flex; align-items: flex-end; justify-content: center; }
-  .model-wrap img.base { height: 100%; width: auto; max-width: 88vw; object-fit: contain; display: block; }
-  /* AI 生成的整图结果 */
-  .model-wrap img.gen { height: 100%; width: auto; max-width: 88vw; object-fit: contain; display: block; border-radius: 18px; }
-
-  .stage-top {
-    position: absolute; top: 8px; left: var(--pad); right: var(--pad);
-    display: flex; align-items: center; z-index: 5;
-  }
-  .model-switch {
-    width: 46px; height: 46px; border-radius: 50%;
-    border: 2px solid #fff; background: var(--fill);
-    cursor: pointer;
-    box-shadow: var(--shadow-card);
-    display: flex; align-items: center; justify-content: center; font-size: 18px;
-    position: relative;
-  }
-  /* 圆形裁剪放在图片上而不是容器上，替换角标才能完整浮在圆外不被切割 */
-  .model-switch img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-  /* 切换模特角标：矢量双箭头（文字符号⇄发虚不居中），白描边与头像分开 */
-  .model-switch::after {
-    content: ""; position: absolute; right: -5px; top: -5px;
-    width: 20px; height: 20px; border-radius: 50%;
-    border: 2px solid #fff;
-    background: var(--ink) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5h12.5M15 4.5l4 4-4 4"/><path d="M18 15.5H5.5M9 11.5l-4 4 4 4"/></svg>') center/11px 11px no-repeat;
-  }
-  .stage-side {
-    position: absolute; right: var(--pad); top: 50%; transform: translateY(-70%);
-    display: flex; flex-direction: column; gap: 12px; z-index: 5;
-  }
-  .ai-match {
-    position: absolute; right: var(--pad); bottom: 44px; z-index: 6;
-    padding: 10px 16px; min-height: 44px;
-    font-size: 13px; font-weight: 600; cursor: pointer;
-    display: flex; align-items: center; gap: 6px;
-    box-shadow: var(--shadow-float);
-  }
-  /* ✦ 星标单独控制大小并与文字垂直居中（跟随字号在部分手机上偏小且不齐） */
-  .ai-match .star { font-size: 17px; line-height: 1; display: inline-block; }
-  .ai-match.off {
-    background-image: linear-gradient(var(--card), var(--card)),
-      linear-gradient(96deg, #dcdcd9, #dcdcd9);
-    color: var(--muted);
-    box-shadow: none;
-  }
-  /* 生成中的整页遮罩：盖住模特区+抽屉，生成结束（成功/失败）才撤（产品负责人定） */
-  .gen-loading {
-    position: fixed; inset: 0; z-index: 100;
-    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
-    background: rgba(242,242,239,.72);
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-  }
-  .gen-loading.show { display: flex; }
-  .gen-loading .spinner {
-    width: 36px; height: 36px; border-radius: 50%;
-    border: 3px solid rgba(16,16,18,.14); border-top-color: var(--ink);
-    animation: gspin .8s linear infinite;
-  }
-  .gen-loading .gen-text {
-    padding: 10px 18px; border-radius: 999px;
-    background: rgba(16,16,18,.85); color: #fff;
-    font-size: 14px; font-weight: 600; white-space: nowrap;
-  }
-  /* 生成进度条（与拆图卡同款 AI 渐变） */
-  .gen-loading .gen-bar {
-    width: 190px; height: 5px; border-radius: 3px;
-    background: rgba(16,16,18,.12); overflow: hidden;
-  }
-  .gen-loading .gen-bar i {
-    display: block; height: 100%; width: 0%;
-    border-radius: 3px; background: var(--grad);
-    transition: width .35s linear;
-  }
-  .gen-loading .gen-pct {
-    font-size: 13px; font-weight: 800; color: var(--ink-2);
-    font-variant-numeric: tabular-nums;
-    margin-top: -6px;   /* 与进度条收紧一点 */
-  }
-  @keyframes gspin { to { transform: rotate(360deg); } }
-
-  /* 底部抽屉 */
-  .drawer {
-    flex: 1;
-    background: #1b1b1e; color: #fff;
-    border-radius: 26px 26px 0 0;
-    margin-top: -22px;
-    display: flex; flex-direction: column;
-    z-index: 4; position: relative;
-    min-height: 0;
-  }
-  /* 抽屉把手：可按住上下拖动（横线是视觉，外层是 22px 高的手势热区） */
-  .drawer .grab {
-    display: flex; align-items: center; justify-content: center;
-    height: 22px; margin: 4px 0 0;
-    touch-action: none; cursor: grab;
-  }
-  .drawer .grab::before {
-    content: ""; width: 42px; height: 4.5px; border-radius: 3px;
-    background: rgba(255,255,255,.22);
-  }
-  .stage.snap { transition: height .25s ease; }
-  .dtabs { display: flex; justify-content: center; gap: 44px; padding: 8px 0 2px; }
-  .dtabs button {
-    background: none; border: none; cursor: pointer;
-    font-family: var(--font-body);
-    color: rgba(255,255,255,.45); font-size: 17px; font-weight: 700;
-    padding: 6px 2px; position: relative;
-  }
-  .dtabs button.on { color: #fff; }
-  .dtabs button.on::after {
-    content: ""; position: absolute; left: 50%; transform: translateX(-50%); bottom: -3px;
-    width: 24px; height: 3px; border-radius: 2px; background: #fff;
-  }
-  .dchips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 14px var(--pad) 10px; }
-  .dchips::-webkit-scrollbar { display: none; }
-  .dchip {
-    flex: none; border: none; cursor: pointer;
-    padding: 8px 16px; border-radius: 999px;
-    background: rgba(255,255,255,.1); color: rgba(255,255,255,.75);
-    font-size: 13px; font-weight: 600;
-  }
-  .dchip.on { background: #fff; color: var(--ink); }
-  .dgrid {
-    flex: 1; min-height: 0; overflow-y: auto;
-    overscroll-behavior: contain;        /* 滑到底不再把手势传给外层，避免"卡住滑不动" */
-    -webkit-overflow-scrolling: touch;
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
-    padding: 14px var(--pad) calc(20px + env(safe-area-inset-bottom));
-    align-content: start;
-  }
-  .dgrid > * { min-width: 0; }
-  .dgrid.pt { padding-top: 18px; }
-  .dcell {
-    background: #fff; border-radius: 14px;
-    /* 固定高度：不用 aspect-ratio（部分手机浏览器按图片内容撑高，衣服卡会比+号卡高） */
-    height: 124px; padding: 10px;
-    cursor: pointer; position: relative;
-    border: 2px solid transparent;
-    overflow: hidden;
-  }
-  .dcell.on {
-    border: 3px solid transparent;
-    background-image: linear-gradient(#fff, #fff), var(--grad);   /* 渐变描边，加粗更醒目 */
-    background-origin: border-box;
-    background-clip: padding-box, border-box;
-  }
-  .dcell img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .dcell.add {
-    background: rgba(255,255,255,.08);
-    display: flex; align-items: center; justify-content: center;
-    color: rgba(255,255,255,.7); font-size: 26px; font-weight: 300;
-    border: 1.5px dashed rgba(255,255,255,.25);
-  }
-  .dcell .combo { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; height: 100%; align-content: center; }
-  .dcell .combo img { aspect-ratio: 1; height: auto; }
-  /* 拆图进度卡（.split-prog 样式在 base.css；抽屉格子小，字号收紧） */
-  .dcell.scan { cursor: default; }
-  .dcell.scan .split-prog { gap: 5px; padding: 6px; }
-  .dcell.scan .sppct { font-size: 13px; }
-  .dcell.scan .spname { font-size: 11px; }
-  .dcell.scan .spretry { padding: 5px 12px; font-size: 11.5px; }
-</style>
 <link rel="stylesheet" href="css/prototype.css">
 <script src="js/build-config.js"></script>
 <script src="js/runtime.js"></script>
 <script src="js/wardrobe-model.js"></script><script src="js/entities.js"></script><script src="js/media-cache.js"></script><script src="js/consent.js"></script><script src="js/persistence.js"></script><script src="js/backup.js"></script>
-<link rel="stylesheet" href="css/board.css"></head>
+<link rel="stylesheet" href="css/board.css">
+</head>
 <body data-page="tryon">
-<div class="app">
-
+<main class="app" id="tryonStage" aria-label="穿搭">
   <div class="stage">
-    <div class="stage-top">
-      <button class="iconbtn" onclick="AppNav.back('home.html')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 8 12l6.5 7"/></svg></button>
-      <div class="switch-mode"><button id="showBoard">搭配画布</button><button id="showPerson">真人试穿</button></div>
-      <div class="model-switch" id="modelSwitch" title="切换模特" role="button" tabindex="0" aria-label="切换模特"></div>
+    <header class="stage-top">
+      <button class="iconbtn" aria-label="返回" onclick="AppNav.back('home.html')"><span data-icon="chevron-left"></span></button>
+      <div class="switch-mode">
+        <button id="showBoard">搭配画布</button>
+        <button id="showPerson">真人试穿</button>
+      </div>
+      <button class="model-switch" id="modelSwitch" aria-label="切换模特"><span data-icon="user"></span></button>
+    </header>
+    <div class="preview-frame">
+      <div id="boardSpace" class="flat-space"><div id="flatBoard"></div></div>
+      <div class="model-wrap" id="modelWrap" hidden></div>
+      <span id="previewKind" class="preview-kind" hidden>试衣照片</span>
+      <button class="iconbtn" id="btnFav" aria-label="收藏搭配"><span data-icon="star"></span></button>
+      <div class="board-tools" id="boardTools" hidden>
+        <button id="zoomIn" aria-label="放大所选单品">＋</button>
+        <button id="zoomOut" aria-label="缩小所选单品">−</button>
+        <button id="resetLayout">重排</button>
+      </div>
+      <div class="gen-loading" id="genLoading" role="status">
+        <span class="spinner"></span><span id="stageProgress">正在准备照片，请留在本页</span>
+        <a hidden id="openTasks" href="history.html#tasks">查看任务</a>
+      </div>
     </div>
-
-    <div id="boardSpace" class="flat-space"><div id="flatBoard"></div></div>
-    <div class="board-tools" id="boardTools"><button id="zoomIn" aria-label="放大所选单品">＋</button><button id="zoomOut" aria-label="缩小所选单品">−</button><button id="resetLayout">重排</button></div>
-    <div class="model-wrap" id="modelWrap">
-      <img class="base" src="assets/ph/model.svg" id="modelImg" alt="试衣模特">
-    </div>
-
-    <div class="stage-side">
-      <button class="iconbtn" id="btnFav" title="收藏"><span data-icon="star"></span></button>
-    </div>
-
-    <span id="previewKind" class="preview-kind">搭配预览</span>
-    <div class="tryon-controls"><div id="outfitContext" class="outfit-context" aria-live="polite"></div><div class="tryon-actions"><button class="btn btn-ghost" id="btnSaveOutfit">保存搭配</button><button class="btn btn-ghost" id="btnSuggest">选一套</button><button class="btn btn-ghost" id="btnAI">AI 推荐</button><button class="btn btn-primary" id="btnGenerate">生成试穿</button></div></div>
-    <div class="gen-loading" id="genLoading" role="status"><span class="spinner"></span><span id="stageProgress">正在准备照片，请留在本页</span><a hidden id="openTasks" href="history.html#tasks">查看任务</a></div>
+    <div id="outfitContext" class="outfit-context" aria-live="polite"></div>
   </div>
 
-  <div class="drawer">
-    <div class="grab"></div>
-    <div class="dtabs">
-      <button class="on" data-t="mine">单品</button>
-      <button data-t="outfit">已保存</button>
-    </div>
-
-    <div id="paneMine" style="display:flex;flex-direction:column;flex:1;min-height:0">
-      <div class="dchips" id="catChips"></div>
-      <div class="dgrid" id="mineGrid"></div>
-    </div>
-
-    <div id="paneOutfit" class="hidden" style="flex-direction:column;flex:1;min-height:0">
-      <div class="dchips" id="sceneChipsD"></div>
-      <div class="dgrid" id="outfitGrid"></div>
+  <div class="tryon-controls">
+    <button type="button" id="btnPickClothes">
+      <span data-icon="hanger"></span>选衣服
+      <span id="pickPreview" aria-hidden="true"></span><span id="pickCount"></span>
+      <span data-icon="chevron-right"></span>
+    </button>
+    <div class="tryon-actions">
+      <button class="btn btn-ghost" id="btnSaveOutfit">保存搭配</button>
+      <button class="btn btn-ghost" id="btnSuggest">选一套</button>
+      <button class="btn btn-ghost" id="btnAI">AI 推荐</button>
+      <button class="btn btn-primary" id="btnGenerate">生成试穿</button>
     </div>
   </div>
-</div>
+</main>
 
-<input type="file" accept="image/*" id="fileInput" class="hidden">
+<main class="app" id="clothesPicker" aria-labelledby="pickerTitle" hidden>
+  <header class="picker-header">
+    <button id="cancelPicker" class="iconbtn" aria-label="返回穿搭，取消选择"><span data-icon="chevron-left"></span></button>
+    <h1 id="pickerTitle" tabindex="-1">选衣服</h1>
+    <button id="addToCloset" aria-label="添加衣物"><span data-icon="plus"></span>添加</button>
+  </header>
+  <div class="picker-tabs" role="group" aria-label="选衣方式">
+    <button data-t="mine" aria-pressed="true" aria-controls="paneMine">单品</button>
+    <button data-t="outfit" aria-pressed="false" aria-controls="paneOutfit">已保存的搭配</button>
+  </div>
+  <section id="paneMine" aria-label="选择单品">
+    <div class="picker-filters" id="catChips" role="group" aria-label="衣物分类"></div>
+    <div class="picker-grid" id="mineGrid"></div>
+  </section>
+  <section id="paneOutfit" aria-label="选择已保存的搭配" hidden>
+    <div class="picker-filters" id="sceneChipsD" role="group" aria-label="搭配场景"></div>
+    <div class="picker-grid" id="outfitGrid"></div>
+  </section>
+  <footer class="picker-footer">
+    <div class="picked-header">
+      <span id="selectionCount" aria-live="polite"></span>
+      <button id="clearPicker">清空</button>
+    </div>
+    <div id="selectedItems"></div>
+    <button class="btn btn-primary btn-block" id="confirmPicker">确定</button>
+  </footer>
+</main>
 
-
-
-
-
-<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/ai.js","js/board.js","js/pages/tryon.js"]</script>
+<script id="page-scripts" type="application/json">["js/data.js","js/ui.js","js/app.js","js/sync.js","js/ai.js","js/board.js","js/clothes-picker.js","js/pages/tryon.js"]</script>
 <script src="js/bootstrap.js" defer></script>
 </body>
 </html>

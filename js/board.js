@@ -40,7 +40,7 @@ class FlatBoard{
     };
     if(compact)Object.assign(defaults,{上衣:[.49,.26,.37],下装:[.73,.6,.48],鞋子:[.31,.83,.3],外套:[.22,.23,.42],包包:[.2,.57,.26],连体裙:[.62,.46,.58]});
     this.root.replaceChildren();this.nodes=new Map();
-    if(!list.length)this.root.innerHTML='<div class="empty-board">'+uiIcon('hanger')+'<b>挑几件，搭一套</b><span>点选下方单品，拖动调整位置</span></div>';
+    if(!list.length)this.root.innerHTML='<div class="empty-board">'+uiIcon('hanger')+'<b>挑几件，搭一套</b><span>点「选衣服」添加单品，拖动调整位置</span></div>';
     this.layout=list.map((it,i)=>{
       const [x,y,w]=list.length===1?[.5,.5,.76]:defaults[it.cat]||[.5,.5,.36];
       const p={...(this.layout.find(v=>v.id===it.id)||{id:it.id,x,y,w,z:i+1})};
