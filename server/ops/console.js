@@ -139,7 +139,7 @@ async function load(){
     if(page==='home'||page==='ai'){
       const range=!span?dates:span===7?{}:{from:addDays(today(),1-span),to:today()};
       result=await api('overview?'+new URLSearchParams(range));
-      live=await api('orders/search',{limit:8});
+      if(write())live=await api('orders/search',{limit:8});
       if(current!==revision)return;
       report=result;
       document.querySelectorAll('[data-days]').forEach(el=>el.classList.toggle('active',Number(el.dataset.days)===span));
@@ -405,7 +405,7 @@ for(const event of ['pointerover','focusin','pointerdown'])target.addEventListen
 target.addEventListener('pointerleave',()=>{if($('#readout'))$('#readout').hidden=true;});
 target.onsubmit=async e=>{
   e.preventDefault();const form=e.target;
-  if(form.id==='search'){
+  if(form.matches('#search')){
     filters=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
     cursor=null;history=[];load();
   }else if(form.id==='billForm'){

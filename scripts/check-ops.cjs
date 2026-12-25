@@ -31,6 +31,10 @@ function seed(){
     }
   });
   for(let j=0;j<7;j++)order(j,b.plans[0]);
+  for(const [i,channel] of ['wechat','alipay'].entries()){
+    db.prepare('INSERT INTO checkout_records(id,owner,generation,request_id,channel,plan,price_fen,created_at) VALUES(?,?,?,?,?,?,?,?)')
+      .run('XP-'+String(i).padStart(20,'0'),user(i),1,crypto.randomUUID(),channel,JSON.stringify(b.plans[0]),b.plans[0].priceFen,now);
+  }
   b.anomaly(paid[0].id,'本地已支付，渠道账单缺失');
   ['订单已支付，在哪里查看剩余的试穿次数？','想问下换手机以后能继续使用吗？','<img src=x onerror=alert(1)>'].forEach((body,i)=>{
     db.prepare('INSERT INTO support(id,owner,body,order_id,created_at) VALUES(?,?,?,?,?)').run(crypto.randomUUID(),user(i),body,paid[i].id,now-i*60000);
@@ -88,6 +92,15 @@ function seed(){
   await click('[data-detail]');await click('#confirm');await wait();
   await visit('orders');await shot('orders');await click('[data-action="next"]');await wait();
   assert.match(await page.innerText('.pager'),/第 2 页/);
+  const counts=[];
+  for(const [name,rows] of [['orders','#list tr'],['records','#recordRows tr']]){
+    await visit(name);
+    await page.selectOption('#search [name="channel"]','alipay');
+    if(name==='orders')await page.selectOption('#search [name="status"]','pending');
+    await click('#search button.primary');await wait();
+    counts.push(await page.locator(rows).count());
+  }
+  assert.deepEqual(counts,[3,1]);
   await visit('bill');
   const old=paid[0],date=new Date(old.paid_at+28800000).toISOString().slice(0,10);
   await page.selectOption('[name="channel"]',old.channel);await page.fill('[name="date"]',date);
