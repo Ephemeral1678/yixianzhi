@@ -176,11 +176,14 @@ $('#dates').onclick=()=>dialog('选择统计周期','<p>按北京时间统计，
 $('#export').onclick=()=>{
   if(!report)return;
   const rows=['支付日期（北京时间）,实收金额（元）,支付订单数',...report.series.map(d=>[d.day,(d.revenueFen/100).toFixed(2),d.paid].join(','))];
+  downloadCsv('衣先知-实收-'+report.from+'_'+report.to+'.csv',rows);
+};
+function downloadCsv(name,rows){
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  link.download='衣先知-实收-'+report.from+'_'+report.to+'.csv';link.click();
+  link.download=name;link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),3000);
-};
+}
 
 function metric(data,key,label,mark,format){
   const n=data.totals[key],prior=data.previous[key],rate=prior&&n!=null?(n-prior)/prior*100:null;
@@ -354,19 +357,21 @@ function reply(id){
     return ()=>{message('回复已发送');cursor=null;history=[];load();};
   });
 }
+const billHeader='id,tradeId,priceFen';
 function bills(){
-  return '<article class="card"><h2>导入渠道日账单</h2><p>请选择同一支付渠道、同一北京时间自然日的全部成功交易。缺少交易会产生对账差异。</p>'+
+  return '<article class="card"><div class="row bill-head"><h2>导入渠道日账单</h2><button class="btn" data-action="bill-template">'+icon('export')+'下载 CSV 模板</button></div>'+
+    '<p>请上传所选支付渠道在所选日期（北京时间）的全部成功交易。日期和渠道适用于整份文件，无需在 CSV 中填写。漏传的本地已支付订单会被标为差异。</p>'+
     '<form class="fields" id="billForm">'+select('channel','账单渠道',channels)+dateField('date','支付日期',addDays(today(),-1),true)+
     '<label class="file">CSV 账单<input type="file" name="file" required accept=".csv,text/csv"></label><button class="primary">预览核对</button></form>'+
     '<p class="muted">请先将渠道账单整理为 UTF-8 CSV，最多 2 MB、10,000 行。三列依次为本地订单号、渠道交易号和支付金额（整数分）。</p>'+
-    '<code>id,tradeId,priceFen</code><output id="billError" class="error"></output></article><div id="outcome"></div>';
+    '<code>'+billHeader+'</code><output id="billError" class="error"></output></article><div id="outcome"></div>';
 }
 async function previewBill(form){
   const {date,channel,file}=Object.fromEntries(new FormData(form));
   if(file.size>2*1024*1024)throw Error('文件超过 2 MB');
   const [head,...lines]=(await file.text()).replace(/^\uFEFF/,'').trim().split(/\r?\n/);
   if(!form.isConnected)return;
-  if(head!=='id,tradeId,priceFen'||!lines.length||lines.length>10000)throw Error('请核对表头和交易行数');
+  if(head!==billHeader||!lines.length||lines.length>10000)throw Error('请核对表头和交易行数');
   const ids=new Set();
   const rows=lines.map((line,i)=>{
     const [id,tradeId,price,...rest]=line.split(',');
@@ -377,8 +382,11 @@ async function previewBill(form){
   dialog('确认账单范围','<p>'+date+' · '+channels[channel]+'</p><h2>'+num(rows.length)+' 笔 · '+cash(rows.reduce((s,o)=>s+o.priceFen,0))+'</h2><p>核对会更新差异记录，不会发放次数。请确认已导入整天的成功交易。</p>','开始核对',async()=>{
     const r=await api('reconcile',{date,channel,rows});
     return ()=>{
-      form.reset();
-      $('#outcome').innerHTML='<article class="card"><h2>已核对 '+r.checked+' 笔，发现 '+r.issues.length+' 项差异</h2>'+
+      form.elements.file.value='';
+      const counts=[['渠道账单（笔）',r.checked],['本地已支付（笔）',r.localPaid],['匹配成功（笔）',r.matched],['差异（项）',r.issues.length]];
+      $('#outcome').innerHTML='<article class="card"><div class="row bill-head"><h2>核对结果</h2><span class="muted">'+esc(channels[channel])+' · '+esc(date)+'（北京时间）</span></div>'+
+        '<div class="metrics bill-counts">'+counts.map(([label,n])=>'<div><small>'+label+'</small><strong>'+num(n)+'</strong></div>').join('')+'</div>'+
+        (r.issues.length?'<p>差异包含渠道账单中未匹配的交易，以及本地已支付但渠道账单缺失的订单。</p>':'<p>账单一致，未发现差异。</p>')+
         (r.issues.length?table(['订单号','差异原因'],r.issues.map(i=>tr(orderLink(i.id),esc(i.reason)))):'')+'</article>';
       labelRecords();
     };
@@ -415,6 +423,7 @@ target.onclick=e=>{
     document.querySelectorAll('[data-trend]').forEach(el=>el.classList.toggle('active',el===button));
   }else if(d.go)go(d.go,d.status==='issues'?{focus:true}:d.status?{status:d.status}:{});
   else if(d.action==='paid')go('orders',{from:report.from,to:report.to,status:'paid',basis:'paid'});
+  else if(d.action==='bill-template')downloadCsv('衣先知-渠道日账单模板.csv',[billHeader,'']);
   else if(d.action==='reset')go('orders');
   else if(d.action==='prev'||d.action==='next'){
     if(d.action==='next'){history.push(cursor);cursor=latest.next;}else cursor=history.pop();

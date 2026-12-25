@@ -117,11 +117,26 @@ function seed(){
     assert.equal(await page.locator(rows).count(),0);
   }
   await visit('bill');
+  const template=page.waitForEvent('download');
+  await click('[data-action="bill-template"]');
+  assert.equal(fs.readFileSync(await (await template).path(),'utf8').trim(),'id,tradeId,priceFen');
   const old=paid[0],date=new Date(old.paid_at+28800000).toISOString().slice(0,10);
   await page.selectOption('[name="channel"]',old.channel);await page.fill('[name="date"]',date);
   const csv=['id,tradeId,priceFen',...paid.filter(o=>o.paid_at===old.paid_at&&o.channel===old.channel).map(o=>[o.id,o.trade_id,o.price_fen].join(','))].join('\n');
   await page.setInputFiles('[name="file"]',{name:'fixture.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
-  await click('#billForm button');await click('#confirm');await page.waitForSelector('#outcome h2');assert.match(await page.innerText('#outcome'),/0 项差异/);
+  await click('#billForm button');await click('#confirm');await page.waitForSelector('#outcome h2');
+  const count=String(csv.split('\n').length-1);
+  assert.deepEqual(await page.locator('#outcome strong').allTextContents(),[count,count,count,'0']);
+  const demoDay='2024-01-02';
+  for(const o of paid.filter(o=>o.channel===old.channel).slice(0,2)){
+    db.prepare('UPDATE orders SET paid_at=? WHERE id=?').run(Date.parse(demoDay+'T12:00:00+08:00'),o.id);
+  }
+  await page.fill('#billForm [name="date"]',demoDay);
+  await page.setInputFiles('#billForm [name="file"]',{name:'demo.csv',mimeType:'text/csv',buffer:Buffer.from('id,tradeId,priceFen\n'+'a'.repeat(32)+',DEMO,1500')});
+  await click('#billForm button');await click('#confirm');await page.waitForSelector('#outcome tbody tr');
+  assert.deepEqual(await page.locator('#outcome strong').allTextContents(),['1','2','0','3']);
+  assert.equal(await page.locator('#outcome tbody tr').count(),3);
+  await shot('bill-differences');
   await click('#exit');assert.equal(await page.locator('#view').innerHTML(),'');await login(operator);
   await visit('orders');assert.match(await page.innerText('#list'),/m\*\*\*@example.com/);assert.equal(await page.isVisible('[data-page="bill"]'),false);
   await click('#exit');await login(viewer);await visit('services');

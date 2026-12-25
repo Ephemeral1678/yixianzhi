@@ -64,9 +64,11 @@ function reconcile({date,channel,rows}={}){
       else if(!db.prepare('SELECT 1 FROM subscriptions WHERE order_id=?').get(o.id))report(o.id,'已支付但未发放权益');
       else db.prepare('UPDATE reconciliation SET resolved_at=? WHERE order_id=?').run(Date.now(),o.id);
     }
-    for(const o of db.prepare("SELECT id FROM orders WHERE channel=? AND status='paid' AND paid_at>=? AND paid_at<?").all(channel,start,start+86400000))if(!seen.has(o.id))report(o.id,'本地已支付，渠道账单缺失');
+    const matched=rows.length-issues.length;
+    const local=db.prepare("SELECT id FROM orders WHERE channel=? AND status='paid' AND paid_at>=? AND paid_at<?").all(channel,start,start+86400000);
+    for(const o of local)if(!seen.has(o.id))report(o.id,'本地已支付，渠道账单缺失');
     b.audit(null,'bill_import',JSON.stringify({date,channel,count:rows.length,issues:issues.length}));
-    return {checked:rows.length,issues};
+    return {checked:rows.length,localPaid:local.length,matched,issues};
   });
 }
 const preview=require('./checkout-records');
@@ -111,7 +113,7 @@ function install(app,login){
   }));
   require('./ops/routes').install(app,api);
   app.post('/api/ops/reconcile',access.admin,api((req,res)=>res.json(transaction(()=>{
-    const outcome=reconcile(req.body);access.log(req.staff,'reconcile',req.body.channel+' '+req.body.date,'核对 '+outcome.checked+' 笔，差异 '+outcome.issues.length+' 笔');return outcome;
+    const outcome=reconcile(req.body);access.log(req.staff,'reconcile',req.body.channel+' '+req.body.date,'渠道 '+outcome.checked+' 笔，本地已支付 '+outcome.localPaid+' 笔，匹配 '+outcome.matched+' 笔，差异 '+outcome.issues.length+' 项');return outcome;
   }))));
   app.post('/api/ops/orders/:id/:action',access.admin,api(async(req,res)=>{
     const {id,action}=req.params;
