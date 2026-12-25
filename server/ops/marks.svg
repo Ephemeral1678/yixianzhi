@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H6a3 3 0 0 0-3 3v8a1 1 0 0 0 1 1h1"/></symbol>
 <symbol id="hanger" viewBox="0 0 24 24"><path d="M9 7a3 3 0 1 1 4.4 2.7L12 10.5 2.5 16a1.6 1.6 0 0 0 .9 3h17.2a1.6 1.6 0 0 0 .9-3L12 10.5"/></symbol>
 <symbol id="home" viewBox="0 0 24 24"><path d="M3 3h7v10H3z M14 3h7v6h-7z M3 17h7v4H3z M14 13h7v8h-7z"/></symbol>
 <symbol id="services" viewBox="0 0 24 24"><path d="M3 9l2-6h14l2 6M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M5 12v9h14v-9M10 21v-5h4v5"/></symbol>

@@ -283,13 +283,29 @@ function switchService(key){
 function select(name,label,choices,value){
   return '<label>'+label+'<select name="'+name+'">'+Object.entries(choices).map(([id,title])=>'<option value="'+id+'" '+(value===id?'selected':'')+'>'+title+'</option>').join('')+'</select></label>';
 }
+const ownerField=f=>admin()?'<label>购买账号<input name="owner" placeholder="邮箱关键字" value="'+esc(f.owner)+'"></label>':'';
+const copyButton=(value,label)=>'<button type="button" class="copy" data-copy="'+esc(value)+'" aria-label="复制'+label+'" title="复制'+label+'">'+icon('copy')+'</button>';
+const account=value=>esc(value)+(value&&value!=='已注销'?copyButton(value,'账号'):'');
+const numberCell=(id,label='订单号')=>'<span class="mono">'+esc(id)+'</span>'+copyButton(id,label);
+document.addEventListener('click',async e=>{
+  const button=e.target.closest('button[data-copy]');
+  if(!button)return;
+  try{
+    await navigator.clipboard.writeText(button.dataset.copy);
+    button.classList.add('copied');button.innerHTML=icon('check');
+    setTimeout(()=>{button.classList.remove('copied');button.innerHTML=icon('copy');},1200);
+  }catch{
+    const note='复制失败，请手动选择文本复制';
+    if($('#modal').open)$('#modalError').textContent=note;else message(note);
+  }
+});
 function records(d){
   const f=filters;
-  const form='<form id="search" class="card fields"><label>记录号<input name="id" placeholder="XP- 开头的记录号" value="'+esc(f.id)+'"></label>'+
-    select('channel','付款方式',{'':'全部方式',...channels},f.channel)+dateField('from','从',f.from)+dateField('to','至',f.to)+
+  const form='<form id="search" class="card fields"><label>记录号<input name="id" placeholder="记录号或片段" value="'+esc(f.id)+'"></label>'+
+    ownerField(f)+select('channel','付款方式',{'':'全部方式',...channels},f.channel)+dateField('from','从',f.from)+dateField('to','至',f.to)+
     '<div class="buttons"><button class="primary">'+icon('search')+'查询</button><button type="button" class="btn" data-go="records">重置</button></div></form>';
   const rows=d.records.map(row=>tr(
-    '<span class="mono">'+esc(row.id)+'</span>',time(row.createdAt),esc(row.owner),
+    numberCell(row.id,'记录号'),time(row.createdAt),account(row.owner),
     esc(row.plan.name)+'<small>'+num(row.plan.credits)+' 次</small>',fmt(channels,row.channel),
     '<b>'+cash(row.priceFen)+'</b>',cash(row.paidFen),pill('已完成','ok')));
   return form+'<article class="card"><div class="row"><h2>体验支付记录</h2><small>北京时间</small></div>'+
@@ -301,7 +317,7 @@ function livePayments(){
   if(!live)return '';
   const list=live.orders||[];
   const rows=list.map(o=>tr(
-    '<span class="mono">'+esc(o.id)+'</span><small>'+time(o.createdAt)+'</small>',esc(o.owner),
+    numberCell(o.id)+'<small>'+time(o.createdAt)+'</small>',account(o.owner),
     esc(o.plan?.name||'')+'<small>'+num(o.plan?.credits||0)+' 次</small>',cash(o.priceFen),fmt(channels,o.channel),
     pill(fmt(statuses,o.status),o.status==='paid'?'ok':o.status==='pending'?'warn':'')+'<small>'+time(o.paidAt)+'</small>',
     '<button class="link" data-detail="'+esc(o.id)+'">详情</button>'));
@@ -320,26 +336,26 @@ function checkoutSummary(r){
 }
 function orderFilter(){
   const f=filters;
-  return '<form id="search" class="card fields"><label>订单号<input name="id" placeholder="完整订单号" value="'+esc(f.id)+'"></label>'+
-    (admin()?'<label>购买账号<input name="owner" type="email" placeholder="完整邮箱" value="'+esc(f.owner)+'"></label>':'')+
+  return '<form id="search" class="card fields"><label>订单号<input name="id" placeholder="订单号或片段" value="'+esc(f.id)+'"></label>'+
+    ownerField(f)+
     select('channel','渠道',{'':'全部渠道',...channels},f.channel)+select('status','状态',{'':'全部状态',pending:'待支付',paid:'已支付',closed:'已关闭'},f.status)+
     select('basis','时间依据',{created:'下单时间',paid:'支付时间'},f.basis)+dateField('from','从',f.from)+dateField('to','至',f.to)+
     '<div class="buttons"><button class="primary">'+icon('search')+'查询</button><button type="button" class="btn" data-action="reset">重置</button></div></form>';
 }
-const orderLink=id=>'<button data-order="'+esc(id)+'" class="link mono">'+esc(id)+'</button>';
+const orderLink=id=>'<button data-order="'+esc(id)+'" class="link mono">'+esc(id)+'</button>'+copyButton(id,'订单号');
 function orders(d){
   const issues=d.issues;
   const diff=issues.length?'<details class="card diff" '+(filters.focus?'open':'')+'><summary>未处理的对账差异 · '+issues.length+(issues.length===500?'（最近 500 条）':'')+'</summary>'+
     table(['订单号','原因','更新时间'],issues.map(i=>tr(orderLink(i.order_id),esc(i.reason),time(i.updated_at))))+'</details>':'';
   const data=table(['订单 / 下单时间','账号','次数包','实收 / 应付','渠道','状态 / 支付时间','操作'],d.orders.map(o=>tr(
-    '<span class="mono">'+esc(o.id)+'</span><small>'+time(o.createdAt)+'</small>',esc(o.owner),esc(o.plan.name)+'<small>'+num(o.plan.credits)+' 次</small>',
+    numberCell(o.id)+'<small>'+time(o.createdAt)+'</small>',account(o.owner),esc(o.plan.name)+'<small>'+num(o.plan.credits)+' 次</small>',
     '<b>'+cash(o.priceFen)+'</b>',fmt(channels,o.channel),pill(fmt(statuses,o.status),o.status==='paid'?'ok':o.status==='pending'?'warn':'')+'<small>'+time(o.paidAt)+'</small>',
     '<button class="link" data-detail="'+esc(o.id)+'">详情</button>')),'id="list"');
   return orderFilter()+diff+'<article class="card"><div class="row"><h2>订单列表</h2><button class="link" data-go="records">体验支付记录 ›</button></div>'+data+(!d.orders.length?empty('没有匹配的订单'):'')+navPager(d.next)+'</article>';
 }
 function orderDetail(id){
   const o=latest?.orders?.find(x=>x.id===id)||live?.orders?.find(x=>x.id===id);
-  const pairs=[['订单号',esc(id)],['账号',esc(o.owner)],['商品',esc(o.plan.name)+' · '+num(o.plan.credits)+' 次'],['支付渠道',fmt(channels,o.channel)],['订单金额',cash(o.priceFen)],['订单状态',fmt(statuses,o.status)],['下单时间',time(o.createdAt)],['支付时间',time(o.paidAt)]];
+  const pairs=[['订单号',numberCell(id)],['账号',account(o.owner)],['商品',esc(o.plan.name)+' · '+num(o.plan.credits)+' 次'],['支付渠道',fmt(channels,o.channel)],['订单金额',cash(o.priceFen)],['订单状态',fmt(statuses,o.status)],['下单时间',time(o.createdAt)],['支付时间',time(o.paidAt)]];
   if(admin())pairs.push(['交易流水',esc(o.tradeId||'—')]);
   const options=admin()?select('action','渠道操作',{check:'向渠道核验订单',reissue:'核验并补发次数'})+'<p>仅在渠道确认已付款后发放，已到账的订单不会重复增加次数。</p>':'';
   dialog('订单详情','<dl>'+pairs.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl>'+options,admin()?'确认执行':'知道了',async values=>{
@@ -350,7 +366,7 @@ function orderDetail(id){
 }
 function support(d){
   return '<article class="card"><div class="row"><h2>反馈收件箱</h2><div class="switch"><button data-inbox="open" class="'+(!answered?'active':'')+'">待回复</button><button data-inbox="answered" class="'+(answered?'active':'')+'">已回复</button></div></div>'+
-    (d.tickets.length?d.tickets.map(t=>'<section class="ticket"><div class="row"><b>'+esc(t.owner)+'</b><small>'+time(t.created_at)+'</small></div><p>'+esc(t.body)+'</p>'+
+    (d.tickets.length?d.tickets.map(t=>'<section class="ticket"><div class="row"><b>'+account(t.owner)+'</b><small>'+time(t.created_at)+'</small></div><p>'+esc(t.body)+'</p>'+
       (t.order_id?'<div>关联订单 '+orderLink(t.order_id)+'</div>':'')+(t.reply?'<blockquote>'+esc(t.reply)+'<small>'+time(t.answered_at)+'</small></blockquote>':'<button class="btn" data-ticket="'+esc(t.id)+'">回复用户</button>')+'</section>').join(''):empty(answered?'还没有回复记录':'没有待回复的反馈'))+navPager(d.next)+'</article>';
 }
 function reply(id){

@@ -101,6 +101,24 @@ function seed(){
     counts.push(await page.locator(rows).count());
   }
   assert.deepEqual(counts,[3,1]);
+  await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:base});
+  for(const [name,rows] of [['orders','#list tr'],['records','#recordRows tr']]){
+    await visit(name);
+    const id=await page.locator(rows+' .mono').first().innerText();
+    await page.fill('#search [name="id"]',id.slice(-8).toUpperCase());
+    await page.fill('#search [name="owner"]','MEMBER');
+    await click('#search button.primary');await wait();
+    assert.equal(await page.locator(rows).count(),1);
+    assert.equal(await page.innerText(rows+' .mono'),id);
+    for(const btn of await page.locator(rows+' [data-copy]').all()){
+      await btn.click();
+      await page.waitForFunction(async v=>await navigator.clipboard.readText()===v,await btn.getAttribute('data-copy'));
+    }
+    assert.equal(await page.locator(rows+' [data-copy]').count(),2);
+    await page.fill('#search [name="owner"]','%');
+    await click('#search button.primary');await wait();
+    assert.equal(await page.locator(rows).count(),0);
+  }
   await visit('bill');
   const old=paid[0],date=new Date(old.paid_at+28800000).toISOString().slice(0,10);
   await page.selectOption('[name="channel"]',old.channel);await page.fill('[name="date"]',date);

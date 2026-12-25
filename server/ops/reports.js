@@ -60,7 +60,10 @@ function orders(q,staff){
   if(owner&&staff.role!=='admin')throw b.fail('仅管理员可按邮箱检索',403);
   for(const [field,value] of Object.entries({id,owner,status,channel})){
     if(typeof value!=='string'||value.length>320)throw b.fail('检索值无效');
-    if(value){where.push(field+'=?');values.push(value);}
+    if(value){
+      where.push(field==='id'||field==='owner'?'instr(lower('+field+'),lower(?))>0':field+'=?');
+      values.push(value.trim());
+    }
   }
   const when=basis==='paid'?'paid_at':'created_at';
   if(from&&to&&midnight(from)>midnight(to))throw b.fail('起始日期不能晚于结束日期');

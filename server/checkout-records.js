@@ -55,10 +55,13 @@ function summary(start,end){
 }
 function search(query,staff){
   const {midnight,redact}=require('./ops/reports');
-  const {id='',channel='',from='',to='',before=''}=query;
+  const {id='',owner='',channel='',from='',to='',before=''}=query;
+  if(owner&&staff.role!=='admin')throw fail('仅管理员可按邮箱检索',403);
+  if(typeof owner!=='string'||owner.length>320)throw fail('检索值无效');
   if(typeof id!=='string'||id.length>40||!['','alipay','wechat'].includes(channel))throw fail('查询条件无效');
   const where=[],args=[];
-  if(id){where.push('id=?');args.push(id.trim().toUpperCase());}
+  if(id){where.push('instr(upper(id),upper(?))>0');args.push(id.trim());}
+  if(owner){where.push('instr(lower(owner),lower(?))>0');args.push(owner.trim());}
   if(channel){where.push('channel=?');args.push(channel);}
   if(from&&to&&midnight(from)>midnight(to))throw fail('开始日期不能晚于结束日期');
   if(from){where.push('created_at>=?');args.push(midnight(from));}

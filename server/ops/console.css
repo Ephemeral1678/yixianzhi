@@ -111,6 +111,10 @@ th:last-child{border-radius:0 8px 8px 0}
 td small,.service small,blockquote small{display:block;margin-top:3px}
 tr+tr td,.service+.service,.ticket+.ticket{border-top:1px solid var(--line)}
 .mono{font:12px/1.6 Consolas,monospace;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.copy{width:24px;height:24px;margin-left:3px;vertical-align:middle;color:#939eae;border-radius:6px}
+.copy .i{width:15px;height:15px}
+.copy:hover,.copy:focus-visible{color:#485569;background:#eef1f5}
+.copy.copied{color:#15815f}
 .reason{white-space:pre-wrap;min-width:145px;max-width:32ch;overflow-wrap:anywhere}
 .pager{justify-content:flex-end;margin-top:12px;font-size:13px;color:var(--muted)}
 .pager .btn{min-height:34px}
