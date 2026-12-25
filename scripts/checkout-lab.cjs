@@ -24,7 +24,7 @@ const local=express();
 local.disable('x-powered-by');
 let origin;
 const allowedOps=new Set(['GET /api/ops/session','GET /api/ops/overview','GET /api/ops/services','GET /api/ops/support','GET /api/ops/audit',
-  'POST /api/ops/checkout-records/search','POST /api/ops/orders/search']);
+  'POST /api/ops/orders/search']);
 const publicFiles=new Set(['/ops/console.js','/ops/console.css','/ops/marks.svg']);
 local.get('/favicon.ico',(_req,res)=>res.sendStatus(204));
 local.use((req,res,next)=>{
@@ -54,11 +54,6 @@ local.get('/pay',(req,res)=>res.type('html').send(page));
 local.get('/ops',(req,res)=>res.set('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'").type('html').send(consolePage));
 local.post('/desk-access',(req,res)=>res.json({key:staffKey}));
 local.get('/desk.js',(req,res)=>res.type('js').send(
-  'const details=location.hash.slice(1);'+
-  'const redirect=new MutationObserver(()=>{if(document.getElementById("shell").hidden)return;redirect.disconnect();'+
-  'const tab=document.querySelector("[data-page=records]");tab.click();if(/^XP-[A-F0-9]{20}$/.test(details)){'+
-  'const wait=new MutationObserver(()=>{const form=document.getElementById("search");if(!form)return;wait.disconnect();form.elements.id.value=details;form.requestSubmit()});wait.observe(document.getElementById("view"),{childList:true});}});'+
-  'redirect.observe(document.getElementById("shell"),{attributes:true});'+
   'fetch("/desk-access",{method:"POST"}).then(r=>r.json()).then(d=>{document.getElementById("secret").value=d.key;document.getElementById("enter").click()});'
 ));
 local.get('/assets/fonts/NotoSansSC-Variable.ttf',(req,res)=>res.sendFile(path.resolve(__dirname,'../assets/fonts/NotoSansSC-Variable.ttf')));

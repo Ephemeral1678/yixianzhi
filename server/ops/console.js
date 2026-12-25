@@ -147,8 +147,6 @@ async function load(){
       $('#dates').classList.toggle('chosen',!span);$('#export').disabled=false;
       $('#supportBadge').hidden=!result.pending.support;$('#supportBadge').textContent=result.pending.support;
       html=page==='home'?overview(result):usage(result);
-    }else if(page==='records'){
-      result=await api('checkout-records/search',{...filters,before:cursor||''});html=records(result);
     }else if(page==='orders'){
       result=await api('orders/search',{...filters,limit:25,before:cursor||''});html=orders(result);
     }else if(page==='services'){
@@ -234,7 +232,7 @@ function todo(label,n,name,mark,status=''){
 function overview(r){
   const p=r.pending;
   return '<div class="metrics">'+metric(r,'revenueFen','实收金额（元）','cash',cash)+metric(r,'paid','支付订单','orders',num)+metric(r,'buyers','付费人数','people',num)+metric(r,'avgFen','平均每单（元）','ticket',cash)+'</div>'+livePayments()+
-    checkoutSummary(r)+'<div class="split"><article class="card"><div class="row"><h2>支付趋势</h2><div class="switch"><button data-trend="revenueFen" class="'+(trend==='revenueFen'?'active':'')+'">实收金额</button><button data-trend="paid" class="'+(trend==='paid'?'active':'')+'">订单数</button></div></div>'+
+    '<div class="split"><article class="card"><div class="row"><h2>支付趋势</h2><div class="switch"><button data-trend="revenueFen" class="'+(trend==='revenueFen'?'active':'')+'">实收金额</button><button data-trend="paid" class="'+(trend==='paid'?'active':'')+'">订单数</button></div></div>'+
     '<small>'+r.from+' 至 '+r.to+' · 北京时间</small><div id="plot">'+chart(r)+'</div><output id="readout" hidden></output></article>'+
     '<article class="card"><h2>次数包销量</h2>'+mix(r)+'</article></div>'+
     '<div class="split"><article class="card"><div class="row"><h2>收款渠道</h2>'+(write()?'<button class="link" data-action="paid">查看订单 '+icon('arrow')+'</button>':'')+'</div>'+
@@ -286,7 +284,7 @@ function select(name,label,choices,value){
 const ownerField=f=>admin()?'<label>购买账号<input name="owner" placeholder="邮箱关键字" value="'+esc(f.owner)+'"></label>':'';
 const copyButton=(value,label)=>'<button type="button" class="copy" data-copy="'+esc(value)+'" aria-label="复制'+label+'" title="复制'+label+'">'+icon('copy')+'</button>';
 const account=value=>esc(value)+(value&&value!=='已注销'?copyButton(value,'账号'):'');
-const numberCell=(id,label='订单号')=>'<span class="mono">'+esc(id)+'</span>'+copyButton(id,label);
+const numberCell=id=>'<span class="mono">'+esc(id)+'</span>'+copyButton(id,'订单号');
 document.addEventListener('click',async e=>{
   const button=e.target.closest('button[data-copy]');
   if(!button)return;
@@ -299,20 +297,6 @@ document.addEventListener('click',async e=>{
     if($('#modal').open)$('#modalError').textContent=note;else message(note);
   }
 });
-function records(d){
-  const f=filters;
-  const form='<form id="search" class="card fields"><label>记录号<input name="id" placeholder="记录号或片段" value="'+esc(f.id)+'"></label>'+
-    ownerField(f)+select('channel','付款方式',{'':'全部方式',...channels},f.channel)+dateField('from','从',f.from)+dateField('to','至',f.to)+
-    '<div class="buttons"><button class="primary">'+icon('search')+'查询</button><button type="button" class="btn" data-go="records">重置</button></div></form>';
-  const rows=d.records.map(row=>tr(
-    numberCell(row.id,'记录号'),time(row.createdAt),account(row.owner),
-    esc(row.plan.name)+'<small>'+num(row.plan.credits)+' 次</small>',fmt(channels,row.channel),
-    '<b>'+cash(row.priceFen)+'</b>',cash(row.paidFen),pill('已完成','ok')));
-  return form+'<article class="card"><div class="row"><h2>体验支付记录</h2><small>北京时间</small></div>'+
-    '<p class="muted">仅记录用户选择的套餐和付款方式。实际扣款为零，不计入实收、对账或次数发放。</p>'+
-    (rows.length?table(['记录号','完成时间','账号','次数包','付款方式','选购金额','实付','状态'],rows,'id="recordRows"'):empty('没有匹配的体验支付记录'))+
-    navPager(d.next)+'</article>';
-}
 function livePayments(){
   if(!live)return '';
   const list=live.orders||[];
@@ -326,13 +310,6 @@ function livePayments(){
     '<small>含已支付、待支付和已关闭订单。支付成功后自动发放次数，未确认的订单可在订单详情向渠道核验。</small>'+
     (rows.length?table(['订单号 / 下单时间','账号','次数包','金额','渠道','状态 / 支付时间','操作'],rows,'id="liveOrders"'):empty('还没有支付订单'))+
     '</article>';
-}
-function checkoutSummary(r){
-  if(!r.checkout?.count)return '';
-  return '<article class="card checkout-summary"><div class="row"><h2>体验支付</h2>'+
-    (write()?'<button class="link" data-action="receipts">查看记录 '+icon('arrow')+'</button>':'')+'</div>'+
-    '<div class="checkout-stats"><div>完成笔数<b>'+num(r.checkout.count)+'</b></div><div>选购金额<b>'+cash(r.checkout.selectedFen)+'</b></div>'+
-    '<div>实付金额<b>¥0.00</b></div></div><small>以上数据不计入实收及次数包销量。</small></article>';
 }
 function orderFilter(){
   const f=filters;
@@ -351,7 +328,7 @@ function orders(d){
     numberCell(o.id)+'<small>'+time(o.createdAt)+'</small>',account(o.owner),esc(o.plan.name)+'<small>'+num(o.plan.credits)+' 次</small>',
     '<b>'+cash(o.priceFen)+'</b>',fmt(channels,o.channel),pill(fmt(statuses,o.status),o.status==='paid'?'ok':o.status==='pending'?'warn':'')+'<small>'+time(o.paidAt)+'</small>',
     '<button class="link" data-detail="'+esc(o.id)+'">详情</button>')),'id="list"');
-  return orderFilter()+diff+'<article class="card"><div class="row"><h2>订单列表</h2><button class="link" data-go="records">体验支付记录 ›</button></div>'+data+(!d.orders.length?empty('没有匹配的订单'):'')+navPager(d.next)+'</article>';
+  return orderFilter()+diff+'<article class="card"><h2>订单列表</h2>'+data+(!d.orders.length?empty('没有匹配的订单'):'')+navPager(d.next)+'</article>';
 }
 function orderDetail(id){
   const o=latest?.orders?.find(x=>x.id===id)||live?.orders?.find(x=>x.id===id);
@@ -437,7 +414,6 @@ target.onclick=e=>{
     trend=d.trend;$('#plot').innerHTML=chart(report);
     document.querySelectorAll('[data-trend]').forEach(el=>el.classList.toggle('active',el===button));
   }else if(d.go)go(d.go,d.status==='issues'?{focus:true}:d.status?{status:d.status}:{});
-  else if(d.action==='receipts')go('records',{from:report.from,to:report.to});
   else if(d.action==='paid')go('orders',{from:report.from,to:report.to,status:'paid',basis:'paid'});
   else if(d.action==='reset')go('orders');
   else if(d.action==='prev'||d.action==='next'){

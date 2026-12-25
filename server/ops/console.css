@@ -252,6 +252,3 @@ dialog::backdrop{background:#13161e60}
   #search label:has(input[name=id]),#search label:has(input[name=owner]),#search label:has(select[name=basis]),#search .buttons{grid-column:1/-1}
   #search input[type=date]{padding-inline:5px}
 }
-
-.checkout-stats{display:flex;flex-wrap:wrap;gap:14px 9%;color:var(--muted);font-size:13px;margin:14px 0}
-.checkout-stats b{display:block;color:var(--ink);font-size:20px;margin-top:3px}.checkout-summary{border-left:4px solid #f1df48}

@@ -74,6 +74,7 @@ function seed(){
   await page.goto(base+'/ops');await shot('login');await login(process.env.ADMIN_TOKEN);
   await shot('empty');assert.match(await page.innerText('.metric strong'),/0\.00/);
   seed();await click('#refresh');await wait();await shot('overview');
+  assert.doesNotMatch(await page.innerText('#view'),/体验支付/);
   assert.match(await page.innerText('#view'),/67|283/);
   await click('[data-days="30"]');await wait();await click('[data-trend="paid"]');
   const done=page.waitForEvent('download');await click('#export');const download=await done;
@@ -92,18 +93,14 @@ function seed(){
   await click('[data-detail]');await click('#confirm');await wait();
   await visit('orders');await shot('orders');await click('[data-action="next"]');await wait();
   assert.match(await page.innerText('.pager'),/第 2 页/);
-  const counts=[];
-  for(const [name,rows] of [['orders','#list tr'],['records','#recordRows tr']]){
-    await visit(name);
-    await page.selectOption('#search [name="channel"]','alipay');
-    if(name==='orders')await page.selectOption('#search [name="status"]','pending');
-    await click('#search button.primary');await wait();
-    counts.push(await page.locator(rows).count());
-  }
-  assert.deepEqual(counts,[3,1]);
+  assert.equal(await page.locator('[data-page="records"],[data-go="records"]').count(),0);
+  await page.selectOption('#search [name="channel"]','alipay');
+  await page.selectOption('#search [name="status"]','pending');
+  await click('#search button.primary');await wait();
+  assert.equal(await page.locator('#list tr').count(),3);
   await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:base});
-  for(const [name,rows] of [['orders','#list tr'],['records','#recordRows tr']]){
-    await visit(name);
+  {
+    const rows='#list tr';
     const id=await page.locator(rows+' .mono').first().innerText();
     await page.fill('#search [name="id"]',id.slice(-8).toUpperCase());
     await page.fill('#search [name="owner"]','MEMBER');

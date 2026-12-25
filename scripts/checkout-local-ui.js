@@ -8,11 +8,8 @@
     if(!response.ok)throw Error(result.error||'操作未完成');
     return result;
   };
-  const link=document.createElement('a');
-  link.href='/ops';link.textContent='查看后台记录 ›';link.target='_blank';link.rel='noopener';
-  link.style.cssText='display:flex;min-height:44px;justify-content:center;align-items:center;font-size:14px;font-weight:600;margin-top:6px';
-  $('checkoutResult').append(link);
-  const fromShop=link.cloneNode(true);
+  const fromShop=document.createElement('a');
+  fromShop.href='/ops';fromShop.target='_blank';fromShop.rel='noopener';
   fromShop.textContent='运营中心 ↗';
   fromShop.style.cssText='display:flex;align-items:center;color:inherit;font-size:13px;min-height:44px;text-decoration:underline;text-underline-offset:4px';
   document.querySelector('.store-label').replaceWith(fromShop);
@@ -22,11 +19,7 @@
     if(!data.canRecordCheckout)throw Error('当前无法提交，请刷新后再试。');
     let selected=null;
     const send=checkoutSubmitter(api,'yxz-lab-retry',1);
-    const sheet=CheckoutUI.preview(()=>!!selected,async(input,valid)=>{
-      const record=await send(input,valid);
-      link.href='/ops#'+record.id;
-      return record;
-    });
+    const sheet=CheckoutUI.preview(()=>!!selected,send);
     CheckoutUI.plans(data.plans,null,p=>{selected=p;});
     $('timing').textContent='本次不扣款，不增加次数。';
     document.querySelector('.paybar').hidden=!selected;

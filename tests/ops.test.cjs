@@ -258,7 +258,9 @@ test('体验付款同一动作只记录一次，实付与权益始终为零，�
     assert.equal((await data('checkout-records',a.token,purchase)).receipt.id,first.id);
     await data('checkout-records',a.token,{...purchase,requestId:crypto.randomUUID()},409);
     await change('plan.basic',true);
-    pay.ready=()=>true;
+    pay.ready=channel=>channel==='alipay';
+    assert.deepEqual((await data('orders',a.token)).checkoutRecords,[]);
+    assert.equal((await data('checkout-records',a.token)).records[0].id,first.id);
     assert.equal((await data('checkout-records',a.token,purchase)).receipt.id,first.id);
     await data('checkout-records',a.token,{...purchase,requestId:crypto.randomUUID()},409);
     pay.ready=()=>false;

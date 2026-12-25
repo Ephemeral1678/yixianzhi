@@ -84,7 +84,9 @@ function install(app,login){
   app.get('/api/orders',login,api((req,res)=>{
     const owner=req.userEmail,g=require('./auth').generation(owner);
     const orders=db.prepare('SELECT * FROM orders WHERE owner=? AND generation=? ORDER BY created_at DESC').all(owner,g);
-    res.json({checkoutRecords:preview.mine(owner),orders:orders.map(o=>({...b.view(o),listed:services.listed(b.plans.find(p=>p.id===JSON.parse(o.plan).id))})),account:b.account(owner),channels:channels(),sale:sale(req.userEmail),ai:aiStatus(req.userEmail)});
+    const gateways=channels();
+    const checkoutRecords=Object.values(gateways).some(Boolean)?[]:preview.mine(owner);
+    res.json({checkoutRecords,orders:orders.map(o=>({...b.view(o),listed:services.listed(b.plans.find(p=>p.id===JSON.parse(o.plan).id))})),account:b.account(owner),channels:gateways,sale:sale(req.userEmail),ai:aiStatus(req.userEmail)});
   }));
   app.post('/api/orders',login,api((req,res)=>{
     requireSale(req.userEmail);
